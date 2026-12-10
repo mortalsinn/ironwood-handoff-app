@@ -3,7 +3,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 (async () => {
   const nowMs = Date.UTC(2026, 10, 18, 16, 0);
   const { browser, page, logs } = await h.open({ nowMs });
-  for (const t of ['Renovation', 'Supply & Install', 'No', 'Yes', 'No', 'Continue', 'No', 'Yes', 'Glass', 'Straight', 'No', 'No']) await h.click(page, t);
+  await h.pick(page, h.RENO_START.concat([['railSystem', 'Glass'], ['railingShape', 'Straight'], ['jobHasCustomMetal', 'No'], ['jobHasInteriorGlass', 'No']]));
   for (const d of (process.argv[2] || '2026-12-25').split(',')) {
     await h.setInstall(page, d);
     const p = await h.plan(page);

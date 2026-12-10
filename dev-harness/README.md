@@ -43,5 +43,10 @@ sudo ufw allow from 192.168.1.0/24 to any port 5050 proto tcp comment 'Handoff t
 | `closedwon.js` | The install date choice survives Mark Closed Won |
 | `sched_probe.js` | Scheduler edge cases (holidays, today, weekends) |
 | `testcopy_walk.js [url]` | Walks the network test copy end to end |
+| `ui_shots.js <outdir> [file] [WxH,...]` | Screenshots of a filled renovation job (2 sub-projects, notes, tags) at pop-up, 1440, 1920 and 390, light and dark |
+| `ui_measure.js [file] [WxH,...]` | Plan area height, bordered boxes, controls, font sizes and uppercase labels on screen |
+| `ui_compare.py <before> <after> <out> names` | Before and after images side by side (`ui-compare/`) |
+
+`HFILE=<path>` points any scenario at another copy of index.html (for before and after runs). The UI audit and plan are in `ui-audit.md`.
 
 Run from this folder, for example `node s1.js 2026-12-23`. Screenshots (`*.png`) and saved drafts (`*.json`) are not committed.

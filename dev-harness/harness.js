@@ -3,7 +3,7 @@ const puppeteer = require('/home/devserver/Projects/WP_Publisher/node_modules/pu
 const fs = require('fs'), path = require('path');
 const STUB = fs.readFileSync(path.join(__dirname, 'zoho-stub.js'), 'utf8');
 exports.open = async (o = {}) => {
-  const file = o.file || '/home/devserver/Projects/ironwood-handoff-app/index.html';
+  const file = o.file || process.env.HFILE || '/home/devserver/Projects/ironwood-handoff-app/index.html';
   const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'], env: Object.assign({}, process.env, { TZ: o.tz || 'America/Edmonton' }) });
   const page = await browser.newPage();
   await page.setViewport({ width: o.width || 1440, height: o.height || 1000 });
@@ -21,7 +21,8 @@ exports.open = async (o = {}) => {
     window.__ZSTUB = cfg;
     if (nowMs) { const off = nowMs - Date.now(); const RD = Date; const N = function (...a) { return a.length ? new RD(...a) : new RD(RD.now() + off); };
       N.now = () => RD.now() + off; N.UTC = RD.UTC; N.parse = RD.parse; N.prototype = RD.prototype; window.Date = N; }
-    if (draft) localStorage.setItem('ironwood_draft_' + (cfg.dealId || '9001'), draft);
+    // Once per tab: a sub-project switch reloads the page and must keep the draft it saved.
+    if (draft && !sessionStorage.getItem('__harness_draft')) { localStorage.setItem('ironwood_draft_' + (cfg.dealId || '9001'), draft); sessionStorage.setItem('__harness_draft', '1'); }
   }, o.stub || { dealId: '9001' }, o.nowMs || null, o.draft || null);
   await page.goto('file://' + file, { waitUntil: 'load' });
   await new Promise(r => setTimeout(r, o.settle || 1500));
@@ -41,6 +42,11 @@ exports.click = async (page, text, idx = 0) => {
   if (!ok) throw new Error('No visible control: ' + text);
   await new Promise(r => setTimeout(r, 350));
 };
+// Answer by input name and value ('@' + a selector clicks that element): independent of on-screen wording.
+exports.pick = (page, pairs, wait = 500) => page.evaluate(async (pairs, wait) => {
+  for (const [n, v] of pairs) { const i = n === '@' ? document.querySelector(v) : document.querySelector(`#handoffForm input[name="${n}"][value="${v}"]`); if (i) i.click(); await new Promise(r => setTimeout(r, wait)); }
+}, pairs, wait);
+exports.RENO_START = [['projectType', 'Renovation'], ['scopeOfWork', 'Supply & Install'], ['siteProtection', 'No'], ['demoRailsDemo', 'Yes'], ['@', '#demoContinue'], ['jobHasTravel', 'No'], ['jobHasStairs', 'No'], ['jobHasRailing', 'Yes']];
 exports.leftText = (page) => page.evaluate(() => { const l = document.querySelector('#handoffForm') || document.body; return l.innerText; });
 exports.setInstall = async (page, iso) => {
   await page.evaluate((v) => { const i = document.getElementById('preferredInstall'); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); }, iso);

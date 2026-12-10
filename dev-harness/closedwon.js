@@ -5,7 +5,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const nowMs = Date.UTC(2026, 10, 18, 16, 0);
   const deal = { id: '9001', Deal_Name: 'Test Customer - RAIL - 12 Test St SW', Stage: 'Proposal', Owner: { name: 'Sam Sales', email: 'sam@example.test' }, Account_Name: { name: 'Test Customer' } };
   const { browser, page, logs } = await h.open({ nowMs, stub: { dealId: '9001', deal } });
-  for (const t of ['Renovation', 'Supply & Install', 'No', 'Yes', 'No', 'Continue', 'No', 'Yes', 'Wood', 'Straight', 'Wood Spindles', 'No', 'No']) await h.click(page, t);
+  await h.pick(page, h.RENO_START.concat([['railSystem', 'Wood'], ['railingShape', 'Straight'], ['spindleType', 'Wood'], ['jobHasCustomMetal', 'No'], ['jobHasInteriorGlass', 'No']]));
   await h.setInstall(page, '2026-11-20');
   const g = await h.generate(page);
   console.log('check open', g.checkOpen);

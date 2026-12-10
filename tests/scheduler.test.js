@@ -685,7 +685,8 @@ test('demolition and disposal: notes only, never a task', () => {
     // No rule leaves a note out by job type: no row is hidden by the stairs or railing answers.
     assert.equal(/demoRowShown|jobGateAnswers/.test(html), false);
     // Section titles are read without the summary pill, so "2 notes" never joins the title.
-    assert.ok(/bare\.querySelectorAll\('\.sec-chev, \.sec-badge'\)\.forEach\(x => x\.remove\(\)\)/.test(html));
+    // (v15.82: the info button beside the title is left out the same way.)
+    assert.ok(/bare\.querySelectorAll\('\.sec-chev, \.sec-badge(, \.q-info)?'\)\.forEach\(x => x\.remove\(\)\)/.test(html));
     // No em dashes in the note text.
     assert.equal(/\u2014/.test(n.join('')), false);
 });
