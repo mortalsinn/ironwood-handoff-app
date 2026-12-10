@@ -2446,6 +2446,7 @@
                             <li>Project description in Zoho Projects: Site, install date, then the production notes, each on its own line.</li>
                             <li>Each CRM note is its own post in the project Feed: title, author and date, then the note. CRM Notes.txt stays in Documents as a backup.</li>
                             <li>Which job?: the full deal name shows on hover (long press on touch) when a card cuts it off.</li>
+                            <li>Jobs no longer get Client: and Site: tags. The customer and address stay in the project name.</li>
                             <li>Changing new build or renovation asks site protection and demolition again. Answered questions fold back into one line.</li>
                             <li>Older drafts with demolition sold: Rails demolition and disposal ticked.</li>
                         </ul>
@@ -6685,7 +6686,7 @@
         let tagQuery = '';
         const tagsField = () => document.querySelector('#handoffForm input[name="projectTags"]');
         const sameTag = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
-        window.getProjectTags = () => projectTags.slice();
+        window.getProjectTags = () => projectTags.filter(t => !/^(client|site):\s/i.test(String(t.name || '')));
 
         const syncTagsField = () => {
             const f = tagsField();
@@ -6886,18 +6887,10 @@
         const looksLikeAddress = (name) => /^\s*(#|lot\s+)?\d+[a-z]?([\s,-]|$)/i.test(String(name || ''));
         const keepOutOfPicker = (name) => isDealTag(name) || isPerson(name) || looksLikeAddress(name);
         const dealTagCut = (s) => s.replace(/\s+/g, ' ').trim().slice(0, 50).trim();
+        // Client: and Site: tags are no longer added to jobs (Jeff, Dec 10 2026). Ones already in
+        // Zoho stay out of the picker (keepOutOfPicker), and any left in an older draft are dropped.
         let dealTagObjs = [];
-        const dealTags = () => {
-            const m = window.dealMeta || {};
-            const out = [];
-            const who = (m.account || m.contact || '').trim();
-            if (who) out.push({ name: dealTagCut('Client: ' + who), color_class: 'bg-tag18' });
-            if (m.site) out.push({ name: dealTagCut('Site: ' + m.site), color_class: 'bg-tag19' });
-            return out.map(t => {
-                const live = TAG_PRESETS.find(pt => sameTag(pt.name, t.name));
-                return live ? { name: live.name, color_class: t.color_class, hex: live.hex || null } : Object.assign(t, { hex: null });
-            });
-        };
+        const dealTags = () => [];
         const wantedTags = (st) => {
             const w = [];
             const add = (n, on) => { if (on) w.push(n); };
@@ -6928,6 +6921,7 @@
         window.applySmartTags = (st) => {
             if (!st || !TAG_PRESETS.length) return;
             dealTagObjs = dealTags();
+            projectTags = projectTags.filter(t => !isDealTag(t.name));
             const want = wantedTags(st).map(n => TAG_PRESETS.find(pt => sameTag(pt.name, n))).filter(Boolean)
                 .concat(dealTagObjs);
             const wantSet = new Set(want.map(t => lc(t.name)));
@@ -10725,6 +10719,7 @@
                     if (!subPlan) return window.getProjectTags ? window.getProjectTags() : [];
                     const seen = {}, out = [];
                     subPlan.forEach(sp => (sp.tags || []).forEach(t => {
+                        if (/^(client|site):\s/i.test(String(t.name || ''))) return;
                         const k = String(t.name).trim().toLowerCase();
                         if (!seen[k]) { seen[k] = 1; out.push(t); }
                     }));

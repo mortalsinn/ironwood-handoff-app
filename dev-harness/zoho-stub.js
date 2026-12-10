@@ -22,7 +22,7 @@
     CRM: {
       CONNECTION: { invoke: (name, req) => { log.push(['invoke', req.url]);
         if (/\/users\//.test(req.url)) return ok({ details: { statusMessage: JSON.stringify({ users: users }) } });
-        if (/\/tags/.test(req.url)) return ok({ details: { statusMessage: JSON.stringify({ tags: [], page_info: { has_next_page: false } }) } });
+        if (/\/tags/.test(req.url)) return ok({ details: { statusMessage: JSON.stringify({ tags: cfg.tags || [], page_info: { has_next_page: false } }) } });
         return ok({ details: { statusMessage: '{}' } }); } },
       API: {
         getRecord: (o) => ok({ data: [deal] }),
