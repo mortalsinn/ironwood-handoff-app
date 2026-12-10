@@ -822,3 +822,22 @@ test('CRM note body cleaning: the function lines turn note HTML into plain text'
     assert.ok(/stParams\.put\("content",html\);/.test(dg));
     assert.ok(/exResp\.get\("statuses"\)/.test(dg));
 });
+
+test('separate project: the name ending in the payload, Production by default, kept in drafts', () => {
+    assert.equal(JD.projectSuffix(false, 'Service'), 'Production');            // unticked: today's name
+    assert.equal(JD.projectSuffix(true, 'Service'), 'Service');
+    assert.equal(JD.projectSuffix(true, '  Warranty  call '), 'Warranty call');
+    assert.equal(JD.projectSuffix(true, ''), 'Addition');                     // blank: the default ending
+    assert.equal(JD.projectSuffix(true, 'Addition <b>#2</b> "rear"'), 'Addition b 2 b rear');
+    assert.equal(JD.projectSuffix(true, 'x'.repeat(60)).length, 40);
+    assert.ok(/capturedData\.project_name_suffix = window\.projectNameSuffix\(\);/.test(html));
+    assert.ok(/id="projSeparate" name="projSeparate" value="Yes"/.test(html) && /id="projSuffix" name="projSuffix"[^>]*value="Addition"/.test(html));
+    assert.ok(/SHARED_FORM = \[[^\]]*'projSeparate', 'projSuffix'/.test(html));   // drafts and every sub-project
+    // The function: "<Deal name> - <ending>", Production when missing, matched by full name on a retry.
+    const dg = fs.readFileSync(path.join(__dirname, '..', 'deluge_handoff_function.dg'), 'utf8');
+    assert.ok(/projectName = dealName \+ " - " \+ nameSuffix;/.test(dg));
+    assert.ok(/nameSuffix = "Production";/.test(dg));
+    assert.equal(/" - Production"/.test(dg), false);
+    assert.ok(/existingProj\.get\("name"\) == projectName/.test(dg));
+    assert.equal(/ - Production['"]/.test(html), false);
+});

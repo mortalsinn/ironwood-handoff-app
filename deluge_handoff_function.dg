@@ -8,7 +8,26 @@ info "Handoff Triggered for Deal ID: " + dealId;
 info "Payload: " + payloadData;
 dealInfo = zoho.crm.getRecordById("Deals",dealId.toLong());
 dealName = dealInfo.get("Deal_Name");
-projectName = dealName + " - Production";
+// "<Deal name> - <ending>" (v15.81): Production, or a separate project's own ending such as
+// Addition or Service, so one Deal can hold more than one project. The idempotency check
+// below matches the full name, so a retry reuses only the same-named project. An older
+// widget sends no ending: Production.
+nameSuffix = ifnull(payloadData.get("project_name_suffix"),"").replaceAll("[^A-Za-z0-9 &().,'-]"," ").replaceAll("\\s+"," ").trim();
+if(nameSuffix == "")
+{
+	nameSuffix = "Production";
+}
+if(nameSuffix.length() > 40)
+{
+	nameSuffix = nameSuffix.subString(0,40).trim();
+}
+projectName = dealName + " - " + nameSuffix;
+// Kept within the project-name limit (150 assumed; names up to 109 are on the portal): the
+// deal part is shortened, the ending always stays.
+if(projectName.length() > 150)
+{
+	projectName = dealName.subString(0,150 - nameSuffix.length() - 3).trim() + " - " + nameSuffix;
+}
 portalId = "ironwoodstairs";
 // LIVE PROGRESS (widget v15.54): the app draws a real progress bar from these.
 // Units: 4 setup steps, every task, the kick-off mail, every attachment plus the
