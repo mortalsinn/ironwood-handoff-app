@@ -12,14 +12,15 @@ def font(size):
 
 def pair(before, after, out, title):
     a, b = Image.open(before).convert('RGB'), Image.open(after).convert('RGB')
-    gap, head = 24, 56
+    gap, head = 24, 92
     w = a.width + b.width + gap * 3
     h = max(a.height, b.height) + head + gap
     img = Image.new('RGB', (w, h), (232, 234, 238))
     d = ImageDraw.Draw(img)
-    f = font(22)
-    d.text((gap, 16), 'Before (v15.81)  ' + title, fill=(60, 64, 72), font=f)
-    d.text((a.width + gap * 2, 16), 'After (v15.82)  ' + title, fill=(20, 90, 200), font=f)
+    f, f2 = font(22), font(18)
+    d.text((gap, 14), title, fill=(60, 64, 72), font=f)
+    d.text((gap, 54), 'Before (' + os.environ.get('BEFORE', 'v15.81') + ')', fill=(60, 64, 72), font=f2)
+    d.text((a.width + gap * 2, 54), 'After (' + os.environ.get('AFTER', 'v15.82') + ')', fill=(20, 90, 200), font=f2)
     img.paste(a, (gap, head))
     img.paste(b, (a.width + gap * 2, head))
     img.save(out, optimize=True)

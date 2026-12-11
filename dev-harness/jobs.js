@@ -86,6 +86,8 @@ const run = async (name, dateOverride) => {
     const d = String(p.project_description || '');
     console.log('   description: real line breaks ' + (d.split('\n').length - 1) + ', backslash-n ' + (d.split('\\n').length - 1) + (process.env.SHOWDESC ? '\n' + d.replace(/^/gm, '     | ') : ''));
   }
+  // DUMP=<dir> writes each job's payload, for a byte-for-byte comparison between two builds.
+  if (process.env.DUMP && p) require('fs').writeFileSync(require('path').join(process.env.DUMP, name + '.json'), JSON.stringify(p, null, 1));
   console.log('== ' + name + ' | ' + screen.status + ' | problems ' + screen.probs.length + ' | payload vs screen mismatches ' + mism);
   console.log('   lanes: ' + screen.lanes.join('; ') + (screen.legacy ? ' | OLDER DRAFT NOTE SHOWN' : ''));
   console.log('   hint: ' + screen.hint + (screen.card ? ' | card: ' + screen.card : ''));
