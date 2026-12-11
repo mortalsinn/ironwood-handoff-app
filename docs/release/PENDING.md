@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 74 | 2026-12-11 | Wall rail material (widget) | New | v15.84, Jeff: a job can mix a wood railing with a metal wall rail, or a welded railing with a wood wall rail. Wall Mount Handrail now asks "Wall rail material" (Wood or Metal, required; older drafts load as Wood). Wood wall rail + wood railing and metal wall rail + welded railing are built with the railing (the welded job no longer gets wood-shop sections for its wall rail). A wood wall rail on a welded or frameless glass railing gets a Wood Wall Rail section (order, make, QA, install after the metal). A metal wall rail on a wood railing, frameless glass, or on its own gets a Metal Wall Rail section (order, fabricate, coating, receive, QA) and its install with the railing install; Schedule Manufacturing drops "metal wall brackets" then, and the job gets the Custom Metalwork tag. No Deluge change. 52 tests; harness dev-harness/wallrail.js (6 combinations, 0 mismatches). | |
 
 ## Workflow (no change to the live product)
 

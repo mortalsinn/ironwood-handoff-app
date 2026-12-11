@@ -842,3 +842,66 @@ test('separate project: the name ending in the payload, Production by default, k
     assert.ok(/existingProj\.get\("name"\) == projectName/.test(dg));
     assert.equal(/ - Production['"]/.test(html), false);
 });
+
+test('wall rail material: the four combinations and a wall rail on its own', () => {
+    const arch = /const ARCHETYPES = \[[\s\S]*?\n        \];/.exec(html)[0];
+    const A = vm.runInNewContext(arch + ';ARCHETYPES', { window: { stairMark: () => '', stairLabel: () => '' } });
+    // A Supply & Install railing job: railing material, wall rail material, the rest as the form derives it.
+    const plan = (o) => {
+        const s = Object.assign({ scope: 'Supply & Install', supplyOnly: false, welding: false, railFrameless: false,
+            spindleWood: false, spindleMetal: false, customMetal: false, spindleCable: false, spindleGlass: false,
+            woodCap: false, woodBefore: false, railCurved: false, turning: false, siteProtection: false }, o);
+        Object.assign(s, JD.wallRailFlags({ railMatWood: o.railMatWood, welding: s.welding, railFrameless: s.railFrameless,
+                                            railWallMount: o.railWallMount, wallRailMetal: o.wallRailMetal }));
+        s.spindlesInstall = (s.wallRailWood && !s.railMatMetal)
+            || ((s.spindleWood || s.spindleMetal || s.customMetal || s.spindleCable) && !s.welding);
+        const out = {};
+        A.forEach(b => {
+            if (!/rail|railing|spec-qa|spindles|welding|powder|wood-/.test(b.key) || !b.when(s)) return;
+            const t = b.tasks.filter(x => !x.cond || x.cond(s)).filter(x => !(x.site && s.supplyOnly)).map(x => x.name);
+            if (t.length) out[b.key] = t;
+        });
+        return out;
+    };
+    const keys = (p) => Object.keys(p).join(', ');
+    const woodRail = { railMatWood: true, spindleMetal: true };          // wood railing with metal spindles
+    const metalRail = { railMatWood: false, welding: true };              // full metal, welded
+    // 1. Wood wall rail + wood railing: built with the railing, nothing extra.
+    const p1 = plan(Object.assign({ railWallMount: true, wallRailMetal: false }, woodRail));
+    assert.equal(keys(p1), 'railing-setup, spec-qa, railing-scheduling, railing-production, spindles-install');
+    assert.ok(/metal wall brackets/.test(A.find(b => b.key === 'railing-production').tasks[0].note(Object.assign({}, woodRail, { wallRailWood: true }))));
+    // 2. Metal wall rail + welded railing: inside Full Metal Fabrication, no wood-shop sections.
+    const p2 = plan(Object.assign({ railWallMount: true, wallRailMetal: true }, metalRail));
+    assert.equal(keys(p2), 'welding-setup, welding-approval, welding-install-sched, welding-takeoff, welding-production, powder-coating, welding-install');
+    // 3. Wood wall rail + welded railing: a Wood Wall Rail section after the metal install.
+    const p3 = plan(Object.assign({ railWallMount: true, wallRailMetal: false }, metalRail));
+    assert.equal(keys(p3), 'welding-setup, welding-approval, welding-install-sched, welding-takeoff, welding-production, powder-coating, welding-install, wood-wall-rail');
+    assert.equal(JSON.stringify(p3['wood-wall-rail']), JSON.stringify(['Order Wood Components', 'Wood Shop: Make Wall Rail', 'QA - Wood Wall Rail', 'Install Wood Wall Rail']));
+    // ... with a wood cap rail too, the cap add-on orders the wood once.
+    const p3c = plan(Object.assign({ railWallMount: true, wallRailMetal: false, woodCap: true }, metalRail));
+    assert.equal(JSON.stringify(p3c['wood-wall-rail']), JSON.stringify(['Wood Shop: Make Wall Rail', 'QA - Wood Wall Rail', 'Install Wood Wall Rail']));
+    // 4. Metal wall rail + wood railing (metal spindles): a Metal Wall Rail section and its install with the railing install.
+    const p4 = plan(Object.assign({ railWallMount: true, wallRailMetal: true }, woodRail));
+    assert.equal(keys(p4), 'railing-setup, spec-qa, railing-scheduling, railing-production, metal-wall-rail, spindles-install, metal-wall-rail-install');
+    assert.equal(JSON.stringify(p4['metal-wall-rail']), JSON.stringify(['Order Metal Wall Rail Materials', 'Fabricate Metal Wall Rail', 'Metal Wall Rail Coating Drop Off', 'Receive Coated Metal Wall Rail', 'QA - Coated Wall Rail']));
+    assert.equal(JSON.stringify(p4['metal-wall-rail-install']), JSON.stringify(['Install Metal Wall Rail']));
+    assert.equal(/metal wall brackets/.test(A.find(b => b.key === 'railing-production').tasks[0].note(Object.assign({}, woodRail, { wallRailWood: false }))), false);
+    // 5. Wall rail only, wood: today's wood-shop path.
+    const p5 = plan({ railMatWood: false, railWallMount: true, wallRailMetal: false });
+    assert.equal(keys(p5), 'railing-setup, spec-qa, railing-scheduling, railing-production, spindles-install');
+    // 6. Wall rail only, metal: setup, review and scheduling, then the Metal Wall Rail sections.
+    const p6 = plan({ railMatWood: false, railWallMount: true, wallRailMetal: true });
+    assert.equal(keys(p6), 'railing-setup, spec-qa, railing-scheduling, metal-wall-rail, metal-wall-rail-install');
+    // Frameless glass counts as a metal railing: a wood wall rail gets its own section.
+    assert.ok('wood-wall-rail' in plan({ railMatWood: false, railFrameless: true, railWallMount: true, wallRailMetal: false }));
+    // Every new task has its scheduler category.
+    const cat = { 'Order Metal Wall Rail Materials': 'ordering', 'Fabricate Metal Wall Rail': 'production', 'Metal Wall Rail Coating Drop Off': 'ordering',
+        'Receive Coated Metal Wall Rail': 'supplierWait', 'QA - Coated Wall Rail': 'checks', 'Install Metal Wall Rail': 'fixed',
+        'Order Wood Components': 'ordering', 'Wood Shop: Make Wall Rail': 'production', 'QA - Wood Wall Rail': 'checks', 'Install Wood Wall Rail': 'fixed' };
+    Object.keys(cat).forEach(n => assert.equal(S.categoryOf(n), cat[n], n));
+    // Older drafts load as Wood; a draft without a wall rail is left alone.
+    assert.equal(JD.migrateWallRail({ railingType: 'WallMount' }).wallRailMaterial, 'Wood');
+    assert.equal(JD.migrateWallRail({ railingType: ['WallMount'], wallRailMaterial: 'Metal' }).wallRailMaterial, 'Metal');
+    assert.equal('wallRailMaterial' in JD.migrateWallRail({ railSystem: 'Wood' }), false);
+    assert.ok(/name="wallRailMaterial" value="Wood"/.test(html) && /name="wallRailMaterial" value="Metal"/.test(html));
+});
