@@ -78,6 +78,17 @@ const shoot = async (w, hh, theme, draft, name, extra) => {
           if (more) { await more.click(); await sleep(300); await page.screenshot({ path: `${out}/${tag}-5-menu.png` }); await page.keyboard.press('Escape'); await sleep(200); }
           await page.evaluate(() => { const b = document.getElementById('milestoneBtn'); if (b) b.click(); }); await sleep(900);
           await page.screenshot({ path: `${out}/${tag}-6-timeline.png` });
+          await page.keyboard.press('Escape'); await sleep(300);
+          await page.evaluate(() => { const o = document.getElementById('milestoneOverlay'); if (o) o.classList.add('hidden'); });
+          // The answered list opened.
+          await page.evaluate(() => { const b = document.getElementById('answeredBar'); const l = document.getElementById('leftPanel'); if (b && /show/i.test(b.textContent)) b.click(); if (l) l.scrollTop = 0; });
+          await sleep(600);
+          await page.screenshot({ path: `${out}/${tag}-7-answered.png` });
+          // Generate, through the check window when it opens, to the success screen.
+          await page.evaluate(() => document.getElementById('saveBtn').click()); await sleep(2500);
+          await page.evaluate(() => { const o = document.getElementById('schedCheckOverlay'); if (o && !o.classList.contains('hidden')) { const q = o.querySelector('[data-sc="squeeze"]:not(.hidden)') || o.querySelector('[data-sc="planned"]'); if (q) q.click(); } });
+          await sleep(3500);
+          await page.screenshot({ path: `${out}/${tag}-8-success.png` });
         }
       });
     }
