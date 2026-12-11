@@ -26,6 +26,9 @@ const check = (ok, msg) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL '
   await sleep(800);
   g = await gate(page);
   check(g.off && /railing/.test(g.why), 'Generate off mid railing: "' + g.why + '"');
+  // v15.90: Railing Shape is asked before the wall rail material; the material is still required.
+  const shapeVis = await page.evaluate(() => { const st = document.getElementById('railTypeStep'); return !!st && !st.classList.contains('hidden') && st.getClientRects().length > 0; });
+  check(shapeVis, 'Railing Shape visible with Wall Mount ticked and no material picked');
   let names = await planNames(page);
   check(!names.some(n => /Wall Rail/.test(n)), 'no wall rail section before its material (' + names.filter(n => /Wall Rail/.test(n)).join(', ') + ')');
   await pick(page, [['wallRailMaterial', 'Wood'], ['railingShape', 'Straight'], ['spindleType', 'Metal']]);
@@ -41,6 +44,23 @@ const check = (ok, msg) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL '
   const chips = await page.evaluate(() => document.getElementById('jsChips').textContent);
   check(/Site protection/.test(chips), 'site protection on the job summary');
   check(names.some(n => /Install Site Protection/.test(n)), 'Install Site Protection in the plan');
+  await browser.close();
+
+  // A2. Wood + Wall Mount, no material: Railing Shape visible; shape answered, Generate still waits for the material.
+  ({ browser, page, logs } = await h.open({ nowMs: Date.UTC(2026, 11, 11, 16, 0) }));
+  await pick(page, [['projectType', 'NewBuild'], ['scopeOfWork', 'Supply & Install'], ['jobHasTravel', 'No'], ['@count', '1'], ['jobHasStairs', 'No'], ['jobHasRailing', 'Yes'], ['railSystem', 'Wood'], ['railingType', 'WallMount']]);
+  await sleep(700);
+  const vis2 = await page.evaluate(() => { const st = document.getElementById('railTypeStep'); return !st.classList.contains('hidden') && st.getClientRects().length > 0; });
+  check(vis2, 'Wood + Wall Mount, no material: Railing Shape visible');
+  await pick(page, [['railingShape', 'Straight'], ['spindleType', 'Wood'], ['jobHasCustomMetal', 'No'], ['jobHasInteriorGlass', 'No']]);
+  await sleep(900);
+  g = await gate(page);
+  const matShown = await page.evaluate(() => { const q = document.getElementById('qWallRailMat'); return !q.classList.contains('hidden') && q.getClientRects().length > 0; });
+  check(g.off && /railing/.test(g.why) && matShown, 'everything else answered, material missing: Generate off, material still asked ("' + g.why + '")');
+  await pick(page, [['wallRailMaterial', 'Wood']]);
+  await sleep(900);
+  g = await gate(page);
+  check(!g.off, 'material picked: Generate on');
   await browser.close();
 
   // B. Supply only: finished and metal stairs not offered; a finished tick from before adds nothing.
