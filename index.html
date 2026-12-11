@@ -2108,7 +2108,7 @@
                         </div>
                         <p id="prefSchedHint" class="text-xs text-slate-500 mt-1">Install finish date. Blank: planned times from today.</p>
                     </div>
-                    <!-- One closed-won Deal can hold more than one project (v15.81): an addition or a service
+                    <!-- One closed-won Deal can hold more than one project (v15.81): an addition or another
                          call gets its own project, "<Deal name> - <ending>", never merged into Production. -->
                     <!-- The label sits inside a div: a top-level div that starts with a <label> is
                          turned into a collapsible section. -->
@@ -2124,7 +2124,7 @@
                             <input type="text" id="projSuffix" name="projSuffix" maxlength="40" value="Addition" autocomplete="off" class="proj-suffix-input">
                         </div>
                         <p id="projNamePreview" class="text-xs text-slate-500 mt-1"></p>
-                        <p id="projSepHint" class="q-hint text-xs text-slate-500 mt-1">A second project on this Deal, for example an addition or a service call. Own tasks, dates and notes in Zoho Projects, listed under the Deal's Zoho Projects. Never merged into the Production project. Unticked: the normal Production project.</p>
+                        <p id="projSepHint" class="q-hint text-xs text-slate-500 mt-1">A second project on this Deal, for example an addition. Own tasks, dates and notes in Zoho Projects, listed under the Deal's Zoho Projects. Never merged into the Production project. Unticked: the normal Production project.</p>
                     </div>
                     <div id="qProjectContext" class="q hidden" data-q="projectType" data-label="Is this a new build or a renovation?">
                         <p class="q-title text-sm font-medium text-slate-300 mb-1">Is this a new build or a renovation?</p>
@@ -2896,7 +2896,7 @@
                         <h4 class="font-bold text-white mb-2 flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>v15.83 - Fixes</h4>
                         <ul class="list-disc ml-5 space-y-1 text-slate-400 text-xs mb-6">
                             <li>More space between questions.</li>
-                            <li>Create a separate project has an info button.</li>
+                            <li>Create a separate project has an info button. Service calls are not part of it.</li>
                             <li>Travel distance: no pop-up errors; a short message shows beside the KMs when the lookup fails.</li>
                         </ul>
                     </div>
@@ -2912,7 +2912,7 @@
                     <div>
                         <h4 class="font-bold text-white mb-2 flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>v15.81 - Separate Project on One Deal</h4>
                         <ul class="list-disc ml-5 space-y-1 text-slate-400 text-xs mb-6">
-                            <li><strong class="text-slate-300">Create a separate project</strong> for an addition or a service call: its own project in Zoho Projects, linked to the same Deal.</li>
+                            <li><strong class="text-slate-300">Create a separate project</strong> for an addition: its own project in Zoho Projects, linked to the same Deal.</li>
                         </ul>
                     </div>
                     <div>
