@@ -3,10 +3,10 @@
 const h = require('./harness');
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const out = process.argv[2] || '/tmp';
-const JOB = [['projectType', 'NewBuild'], ['scopeOfWork', 'Supply Only'], ['jobHasTravel', 'No'], ['jobHasStairs', 'No'], ['jobHasRailing', 'Yes'],
+const JOB = [['projectType', 'NewBuild'], ['scopeOfWork', 'Supply Only'], ['jobHasTravel', 'No'], ['@count', '1'], ['jobHasStairs', 'No'], ['jobHasRailing', 'Yes'],
   ['railSystem', 'Wood'], ['railingShape', 'Straight'], ['spindleType', 'Wood'], ['jobHasCustomMetal', 'No'], ['jobHasInteriorGlass', 'No']];
 const pick = (page, pairs) => page.evaluate(async (pairs) => {
-  for (const [n, v] of pairs) { const i = document.querySelector(`#handoffForm input[name="${n}"][value="${v}"]`); if (i) i.click(); await new Promise(r => setTimeout(r, 500)); }
+  for (const [n, v] of pairs) { if (n === '@count') { const b = document.getElementById('subCountBox'); b.value = String(v); b.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('subCountSet').click(); await new Promise(r => setTimeout(r, 600)); continue; } const i = document.querySelector(`#handoffForm input[name="${n}"][value="${v}"]`); if (i) i.click(); await new Promise(r => setTimeout(r, 500)); }
 }, pairs);
 const shot = async (page, name) => {
   await page.evaluate(() => document.getElementById('projNameWrap').scrollIntoView({ block: 'center' }));

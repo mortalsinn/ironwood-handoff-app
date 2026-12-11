@@ -5,10 +5,10 @@ const h = require('./harness');
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const out = process.argv[2] || '/tmp';
 const pick = (page, pairs) => page.evaluate(async (pairs) => {
-  for (const [n, v] of pairs) { const i = n === '@' ? document.querySelector(v) : document.querySelector(`#handoffForm input[name="${n}"][value="${v}"]`); if (i) i.click(); await new Promise(r => setTimeout(r, 500)); }
+  for (const [n, v] of pairs) { if (n === '@count') { const b = document.getElementById('subCountBox'); b.value = String(v); b.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('subCountSet').click(); await new Promise(r => setTimeout(r, 600)); continue; } const i = n === '@' ? document.querySelector(v) : document.querySelector(`#handoffForm input[name="${n}"][value="${v}"]`); if (i) i.click(); await new Promise(r => setTimeout(r, 500)); }
 }, pairs);
 const boxes = (page) => page.evaluate(() => [...document.querySelectorAll('#notesContainer textarea')].map(t => (t.getAttribute('data-demo-key') || '-') + ':' + t.value.split('\n')[0]).join(' | '));
-const JOB = [['projectType', 'Renovation'], ['scopeOfWork', 'Supply & Install'], ['siteProtection', 'No'], ['demoStairsDemo', 'Yes'], ['demoRailsDemo', 'Yes'], ['demoStubDisp', 'Yes'], ['@', '#demoContinue'], ['jobHasTravel', 'No'],
+const JOB = [['projectType', 'Renovation'], ['scopeOfWork', 'Supply & Install'], ['siteProtection', 'No'], ['demoStairsDemo', 'Yes'], ['demoRailsDemo', 'Yes'], ['demoStubDisp', 'Yes'], ['@', '#demoContinue'], ['jobHasTravel', 'No'], ['@count', '1'],
   ['jobHasStairs', 'No'], ['jobHasRailing', 'Yes'], ['railSystem', 'Wood'], ['railingShape', 'Straight'], ['spindleType', 'Wood'], ['jobHasCustomMetal', 'No'], ['jobHasInteriorGlass', 'No']];
 (async () => {
   let { browser, page, logs } = await h.open({ width: 1440, height: 1000 });

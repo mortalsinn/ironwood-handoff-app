@@ -26,9 +26,10 @@ const JOBS = {
 };
 const run = async (name, dateOverride) => {
   const job = JOBS[name];
-  const { browser, page, logs } = await h.open({ nowMs: Date.UTC(2026, 10, 18, 16, 0) });
+  const { browser, page, logs } = await h.open({ file: process.env.HFILE || undefined, nowMs: Date.UTC(2026, 10, 18, 16, 0) });
   await pick(page, job.shared);
-  if (job.n > 1) { await page.evaluate((n) => { const b = document.getElementById('subCountBox'); b.value = String(n); b.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('subCountSet').click(); }, job.n); await sleep(700); }
+  // The count is a required question (Generate stays off until it is answered, v15.88); 1 when not split.
+  { await page.evaluate((n) => { const b = document.getElementById('subCountBox'); b.value = String(n); b.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('subCountSet').click(); }, job.n || 1); await sleep(700); }
   for (let i = 0; i < job.subs.length; i++) {
     const sp = job.subs[i];
     if (i > 0) { await sleep(1500); await page.evaluate((i) => window.openSubProject(i), i); await sleep(4500); }
@@ -88,6 +89,7 @@ const run = async (name, dateOverride) => {
   }
   // DUMP=<dir> writes each job's payload, for a byte-for-byte comparison between two builds.
   if (process.env.DUMP && p) require('fs').writeFileSync(require('path').join(process.env.DUMP, name + '.json'), JSON.stringify(p, null, 1));
+  if (p && process.env.DUMP) require('fs').writeFileSync(process.env.DUMP + '/' + name + '.json', JSON.stringify(p, null, 1));
   console.log('== ' + name + ' | ' + screen.status + ' | problems ' + screen.probs.length + ' | payload vs screen mismatches ' + mism);
   console.log('   lanes: ' + screen.lanes.join('; ') + (screen.legacy ? ' | OLDER DRAFT NOTE SHOWN' : ''));
   console.log('   hint: ' + screen.hint + (screen.card ? ' | card: ' + screen.card : ''));

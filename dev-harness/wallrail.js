@@ -21,7 +21,7 @@ const CASES = [
 (async () => {
   let bad = 0;
   for (const c of CASES) {
-    const { browser, page, logs } = await h.open({ nowMs: Date.UTC(2026, 11, 11, 16, 0) });
+    const { browser, page, logs } = await h.open({ file: process.env.HFILE || undefined, nowMs: Date.UTC(2026, 11, 11, 16, 0) });
     await pick(page, NB); await sleep(400);
     await page.evaluate(() => { const b = document.getElementById('subCountBox'); if (b) { b.value = '1'; b.dispatchEvent(new Event('input', { bubbles: true })); const s = document.getElementById('subCountSet'); if (s) s.click(); } });
     await sleep(600);
@@ -38,6 +38,7 @@ const CASES = [
     const mism = sent.filter(x => screen.indexOf(x) === -1).length + screen.filter(x => sent.indexOf(x) === -1).length;
     const blob = names.join('\n') + '\n' + ts.map(t => t.name).join('\n');
     const missing = c.has.filter(n => blob.indexOf(n) === -1), extra = c.not.filter(n => blob.indexOf(n) !== -1);
+    if (p && process.env.DUMP) require('fs').writeFileSync(process.env.DUMP + '/wallrail-' + c.name.replace(/[^a-z]+/gi, '-') + '.json', JSON.stringify(p, null, 1));
     const ok = p && !missing.length && !extra.length && mism === 0;
     if (!ok) bad++;
     console.log((ok ? 'ok   ' : 'FAIL ') + c.name + ' | tasks ' + ts.length + ' | mismatches ' + mism + (missing.length ? ' | missing ' + missing.join(', ') : '') + (extra.length ? ' | unexpected ' + extra.join(', ') : ''));

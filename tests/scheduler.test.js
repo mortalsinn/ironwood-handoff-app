@@ -905,3 +905,28 @@ test('wall rail material: the four combinations and a wall rail on its own', () 
     assert.equal('wallRailMaterial' in JD.migrateWallRail({ railSystem: 'Wood' }), false);
     assert.ok(/name="wallRailMaterial" value="Wood"/.test(html) && /name="wallRailMaterial" value="Metal"/.test(html));
 });
+
+test('v15.88 tester fixes: site protection, wall rail material unanswered, Generate gate, supply only stairs, glass wording', () => {
+    // 1. Install Site Protection rides on every railing setup: wood (railing setup), welded and frameless.
+    const arch = /const ARCHETYPES = \[[\s\S]*?\n        \];/.exec(html)[0];
+    assert.equal((arch.match(/name: 'Install Site Protection'/g) || []).length, 3);
+    assert.ok(/siteProtection: checked\('input\[name="projectType"\]\[value="Renovation"\]'\)\s*&& !supplyOnlyNow\s*&& checked\('input\[name="siteProtection"\]\[value="Yes"\]'\)/.test(html));
+    // 2. The railing system summary lists each tick once.
+    assert.ok(/document\.querySelectorAll\('#railSystemGrid input:checked, #railWallMount:checked'\)/.test(html));
+    // 3. No wall rail work until a material is picked.
+    const f = JD.wallRailFlags({ railMatWood: false, welding: true, railWallMount: true, wallRailMetal: false, wallRailWood: false });
+    assert.equal(f.woodWallRail, false); assert.equal(f.metalWallRail, false); assert.equal(f.woodRailing, false);
+    const g = JD.wallRailFlags({ railMatWood: false, welding: true, railWallMount: true, wallRailMetal: false, wallRailWood: true });
+    assert.equal(g.woodWallRail, true);
+    // 4. Generate waits for every question, here and in every sub-project.
+    assert.ok(/btn\.disabled = !window\.__planHasWork \|\| !!reason;/.test(html));
+    assert.ok(/window\.firstOpenQuestion = openQuestion;/.test(html));
+    assert.ok(/complete: !\(window\.firstOpenQuestion && window\.firstOpenQuestion\(\)\)/.test(html));
+    assert.ok(/'Answer the railing questions first'/.test(html) && /'Finish ' \+ subs\[0\] \+ ' first'/.test(html));
+    // 5. Finished and metal stairs are never on Supply Only.
+    assert.ok(/finStair: gateYes\('jobHasStairs'\) && !supplyOnlyNow/.test(html));
+    assert.ok(/steelStairItems: gateYes\('jobHasStairs'\) && !supplyOnlyNow/.test(html));
+    assert.ok(/'Not on Supply Only: always installed by us'/.test(html));
+    // 6. Interior glass is asked in every sub-project, worded for it.
+    assert.ok(/'Any interior glass ' \+ where \+ ' \(mirrors, shower glass\)\?'/.test(html));
+});
