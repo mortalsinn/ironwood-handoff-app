@@ -8188,7 +8188,7 @@
             { key: 'metal-wall-rail', abbrev: 'MW', title: 'Metal Wall Rail', list: 'Production & Install', owner: 'JEFFERY',
               when: s => s.metalWallRail,
               tasks: [
-                { name: 'Order Metal Wall Rail Materials', days: 2, phase: 'fab', owner: 'JEFFERY' },
+                { name: 'Order Metal Wall Rail Materials', days: 2, phase: 'fab', owner: 'JEFFERY', note: () => ' (incl. wall brackets)' },
                 { name: 'Fabricate Metal Wall Rail', days: 2, phase: 'fab', owner: 'JEFFERY' },
                 { name: 'Metal Wall Rail Coating Drop Off', days: 1, phase: 'fab', owner: 'JEFFERY' },
                 { name: 'Receive Coated Metal Wall Rail', days: 10, phase: 'fab', owner: 'JEFFERY' },
@@ -8260,7 +8260,7 @@
             { key: 'wood-addon', abbrev: 'WC', title: 'Wood Rail Cap Add-On', list: 'Production & Install', owner: 'TOM',
               when: s => s.woodCap,
               tasks: [
-                { name: 'Order Wood Components', days: 2, phase: 'fab', owner: 'TOM' },
+                { name: 'Order Wood Components', days: 2, phase: 'fab', owner: 'TOM', note: s => s.woodWallRail ? ' (order: metal wall brackets)' : '' },
                 { name: 'Install Wood Cap Rail', days: 1, phase: 'install', owner: 'JOEL', site: true, esa: true }
               ] },
             // A wood wall rail on a metal railing (welded or frameless glass, v15.84), installed
@@ -8268,7 +8268,7 @@
             { key: 'wood-wall-rail', abbrev: 'WW', title: 'Wood Wall Rail', list: 'Production & Install', owner: 'TOM',
               when: s => s.woodWallRail,
               tasks: [
-                { name: 'Order Wood Components', days: 2, phase: 'fab', owner: 'TOM', cond: s => !s.woodCap },
+                { name: 'Order Wood Components', days: 2, phase: 'fab', owner: 'TOM', cond: s => !s.woodCap, note: () => ' (order: metal wall brackets)' },
                 { name: 'Wood Shop: Make Wall Rail', days: 1, phase: 'fab', owner: 'TOM' },
                 { name: 'QA - Wood Wall Rail', hours: 2, phase: 'qa', owner: 'TOM' },
                 { name: 'Install Wood Wall Rail', days: 1, phase: 'install', owner: 'JOEL', site: true, esa: true }

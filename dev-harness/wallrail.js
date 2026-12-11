@@ -11,12 +11,12 @@ const WOOD = [['railSystem', 'Wood']], METAL = [['railSystem', 'Metal']];
 const wall = (m) => [['railingType', 'WallMount'], ['wallRailMaterial', m]];
 const SHAPE = [['railingShape', 'Straight']], SPIN = [['spindleType', 'Metal']];
 const CASES = [
-  { name: 'wood wall + wood railing', a: [...WOOD, ...wall('Wood'), ...SHAPE, ...SPIN], has: ['Manufacture Railing Package', 'Install Railing'], not: ['Wall Rail'] },
+  { name: 'wood wall + wood railing', a: [...WOOD, ...wall('Wood'), ...SHAPE, ...SPIN], has: ['Manufacture Railing Package', 'Install Railing', 'metal wall brackets'], not: ['Wall Rail'] },
   { name: 'metal wall + metal railing', a: [...METAL, ...wall('Metal'), ...SHAPE, ...SPIN], has: ['Schedule Fabrication', 'Install Full Metal Railing'], not: ['Wall Rail', 'Manufacture Railing Package', 'Install Railing '] },
-  { name: 'wood wall + metal railing', a: [...METAL, ...wall('Wood'), ...SHAPE, ...SPIN], has: ['Wood Shop: Make Wall Rail', 'QA - Wood Wall Rail', 'Install Wood Wall Rail', 'Order Wood Components'], not: ['Manufacture Railing Package', 'Metal Wall Rail'] },
-  { name: 'metal wall + wood railing', a: [...WOOD, ...wall('Metal'), ...SHAPE, ...SPIN], has: ['Fabricate Metal Wall Rail', 'Receive Coated Metal Wall Rail', 'Install Metal Wall Rail', 'Manufacture Railing Package'], not: ['Wood Wall Rail', 'metal wall brackets'] },
+  { name: 'wood wall + metal railing', a: [...METAL, ...wall('Wood'), ...SHAPE, ...SPIN], has: ['Wood Shop: Make Wall Rail', 'QA - Wood Wall Rail', 'Install Wood Wall Rail', 'Order Wood Components', 'metal wall brackets'], not: ['Manufacture Railing Package', 'Metal Wall Rail'] },
+  { name: 'metal wall + wood railing', a: [...WOOD, ...wall('Metal'), ...SHAPE, ...SPIN], has: ['Fabricate Metal Wall Rail', 'Receive Coated Metal Wall Rail', 'Install Metal Wall Rail', 'Manufacture Railing Package', 'incl. wall brackets'], not: ['Wood Wall Rail', 'metal wall brackets'] },
   { name: 'wall rail only, wood', a: [...wall('Wood'), ...SHAPE], has: ['Manufacture Railing Package', 'Install Railing', 'metal wall brackets'], not: ['Metal Wall Rail', 'Wood Wall Rail'] },
-  { name: 'wall rail only, metal', a: [...wall('Metal'), ...SHAPE], has: ['Railing Site Measure', 'Schedule Install', 'Fabricate Metal Wall Rail', 'Install Metal Wall Rail'], not: ['Manufacture Railing Package', 'Install Railing '] }
+  { name: 'wall rail only, metal', a: [...wall('Metal'), ...SHAPE], has: ['Railing Site Measure', 'Schedule Install', 'Fabricate Metal Wall Rail', 'Install Metal Wall Rail', 'incl. wall brackets'], not: ['Manufacture Railing Package', 'Install Railing '] }
 ];
 (async () => {
   let bad = 0;
