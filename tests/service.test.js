@@ -85,13 +85,13 @@ test('service tags, description sections and the request post', () => {
     const full = Object.assign({}, base, {
         reportedBy: 'Builder', reportedLabel: 'Tue, Dec 15, 2026', urgency: 'Urgent',
         contactName: 'Dana Fox', contactPhone: '403-555-0142', site: '12 Elm St SW', access: 'Lockbox 4412',
-        area: 'Main stair', location: 'Upper landing', parts: [{ name: 'Spindles', mat: 'Metal' }, { name: 'Treads, risers or stringers', mat: '' }], partNotes: '2 spindles, upper landing', origInstallLabel: 'Thu, Jun 25, 2026',
+        area: 'Main stair', location: 'Upper landing', parts: [{ name: 'Spindles', mat: 'Metal' }, { name: 'Treads, risers or stringers', mat: '' }], origInstallLabel: 'Thu, Jun 25, 2026',
         work: 'Loose baluster\nRe-pin', cause: 'Workmanship', dateLabel: 'Wed, Dec 23, 2026',
         materials: 'Yes', materialList: 'Oak baluster', materialFrom: 'Wood shop', specs: 'Match stain' });
     assert.equal(P.description(full), [
         'Request\nReported by: Builder\nDate reported: Tue, Dec 15, 2026\nUrgency: Urgent',
         'Contact & Site\nContact: Dana Fox, 403-555-0142\nSite: 12 Elm St SW\nAccess:\nLockbox 4412',
-        'What & Where\nArea: Main stair, Upper landing\nParts: Spindles (metal), Treads, risers or stringers\nPart details: 2 spindles, upper landing\nOriginal install: Thu, Jun 25, 2026',
+        'What & Where\nArea: Main stair, Upper landing\nParts: Spindles (metal), Treads, risers or stringers\nOriginal install: Thu, Jun 25, 2026',
         'Service\nType: Repair\nWhat needs doing:\nLoose baluster\nRe-pin\nLikely cause: Workmanship\nPreferred date: Wed, Dec 23, 2026',
         'Billing\nCharge',
         'Materials\nFrom the wood shop\nOak baluster',
@@ -169,21 +169,21 @@ test('the Service widget puts its project in the Service group; a handoff sends 
 });
 
 test('an "Other" answer and the notes under a choice carry what was typed', () => {
-    const f = { reportedBy: 'Other trade', area: 'Other', location: 'Upper hall', parts: [{ name: 'Treads, risers or stringers', mat: '' }, { name: 'Other', mat: '' }], partOther: 'Newel cap', type: 'Other', cause: 'Other trades',
+    const f = { reportedBy: 'Other trade', area: 'Other', location: 'Upper hall', parts: [{ name: 'Treads, risers or stringers', mat: '' }, { name: 'Other', mat: '' }], type: 'Other', cause: 'Other trades',
                 work: 'Fix it', billing: 'Charge', materials: 'No', crew: '1', hours: '2', site: '1 Elm St',
                 other: { area: 'Loft landing', type: 'Touch-up' },
                 notes: { reportedBy: 'Painter, Sam 403-555-0100', cause: 'Drywaller dented the spindles', billing: 'PO 4471' } };
     const d = P.description(f);
     assert.ok(d.includes('Reported by: Other trade (Painter, Sam 403-555-0100)'));
     assert.ok(d.includes('Area: Other (Loft landing), Upper hall'));
-    assert.ok(d.includes('Parts: Treads, risers or stringers, Other: Newel cap'), d);
+    assert.ok(d.includes('Parts: Treads, risers or stringers, Other'), d);
     assert.ok(d.includes('Type: Other (Touch-up)'));
     assert.ok(d.includes('Likely cause: Other trades (Drywaller dented the spindles)'));
     assert.ok(d.includes('Billing\nCharge\nPO 4471'));
     assert.equal(P.requestMeta(f), 'Reported by Other trade (Painter, Sam 403-555-0100)');
     const r = P.record(f, { name: 'SERVICE - X' });
     assert.equal(r.Other_Details, 'Area: Loft landing\nService type: Touch-up');
-    assert.equal(r.Product_Details, 'Treads, risers or stringers\nOther: Newel cap');
+    assert.equal(r.Product_Details, 'Treads, risers or stringers\nOther');
     assert.equal(r.Caller_Details, 'Painter, Sam 403-555-0100');
     assert.equal(r.Cause_Details, 'Drywaller dented the spindles');
     assert.equal(r.Billing_Notes, 'PO 4471');
@@ -221,7 +221,7 @@ test('the assignment email says what was assigned: service or first task, never 
 
 test('the parts on screen: a row per part, materials once picked, notes and Other', () => {
     assert.ok(/\$\('parts'\)\.innerHTML = ServicePlan\.PARTS\.map/.test(svc));
-    assert.ok(/id="partNotes"/.test(svc) && /id="partOther"/.test(svc));
+    assert.ok(!/id="partNotes"/.test(svc) && !/id="partOther"/.test(svc), 'one text box: What needs doing');
     assert.ok(!/data-choices="product"/.test(svc), 'the Product buttons are gone');
     assert.deepEqual(plain(P.PARTS.map(p => p.name)), ['Handrail', 'Posts', 'Spindles', 'Glass panels', 'Wall rail', 'Treads, risers or stringers', 'Other']);
 });

@@ -47,19 +47,25 @@
         .q-title { position: relative; display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13px; font-weight: 600; }
         .q-req { color: var(--c-text-3); font-weight: 400; font-size: 12px; }
         .q-sub { display: flex; align-items: center; gap: 6px; margin: 10px 0 6px; font-size: 12px; font-weight: 500; color: var(--c-text-2); }
-        .choices { display: flex; flex-wrap: wrap; gap: 8px; }
-        .choice { position: relative; display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 8px; cursor: pointer;
-            background: var(--c-bg); border: 1px solid var(--c-line-2); font-size: 13px; color: var(--c-text); user-select: none; }
-        .choice:hover { border-color: var(--c-text-3); }
+        /* Choices: a single answer is a segmented control (a grey track, the picked option raised);
+           several answers are pills that fill in with a check mark. */
+        .choices { display: flex; flex-wrap: wrap; gap: 6px; }
+        .choice { position: relative; display: inline-flex; align-items: center; height: 30px; padding: 0 13px; border-radius: 999px; cursor: pointer;
+            background: var(--c-bg); border: 1px solid var(--c-line-2); font-size: 13px; font-weight: 500; color: var(--c-text-2); user-select: none;
+            transition: background .12s, color .12s, box-shadow .12s, border-color .12s; }
+        .choice:hover { color: var(--c-text); border-color: var(--c-text-3); }
         .choice input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
-        .parts { display: flex; flex-direction: column; gap: 8px; }
-        .part { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-        .part > .choice { min-width: 210px; }
-        .part .mats { gap: 6px; }
-        .part .mats .choice { height: 30px; padding: 0 12px; font-size: 12.5px; }
-        @media (max-width: 520px) { .part > .choice { min-width: 0; flex: 1 1 100%; } }
-        .choice:has(:checked) { border-color: var(--c-accent); background: var(--c-accent-bg); color: var(--c-accent-text); font-weight: 600; }
+        .choice:has(input[type="checkbox"]:checked) { background: var(--c-accent); border-color: var(--c-accent); color: #fff; }
+        .choice:has(input[type="checkbox"]:checked)::before { content: ""; width: 9px; height: 5px; margin: -3px 7px 0 0; border: solid #fff; border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+        .choices[role="radiogroup"] { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 9px; background: var(--c-raised); max-width: 100%; }
+        .choices[role="radiogroup"] .choice { height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; }
+        .choices[role="radiogroup"] .choice:hover { background: rgba(255,255,255,.7); }
+        .choices[role="radiogroup"] .choice:has(:checked) { background: var(--c-bg); color: var(--c-text); font-weight: 600;
+            box-shadow: 0 1px 2px rgba(15,23,42,.16), 0 0 0 1px rgba(15,23,42,.06); }
         .choice:has(:focus-visible) { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+        .parts { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+        .part { display: inline-flex; align-items: center; gap: 6px; }
+        .part .mats .choice { height: 24px; padding: 0 10px; font-size: 12.5px; }
         textarea, .num, select { width: 100%; padding: 8px 10px; border-radius: 6px; background: var(--c-bg); border: 1px solid var(--c-line-2); outline: none; }
         textarea { min-height: 64px; resize: vertical; line-height: 1.45; }
         textarea:focus, .num:focus, select:focus { border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-focus); }
@@ -237,12 +243,9 @@
                 </div>
                 <div class="q">
                     <p class="q-title" id="lbl-parts">What needs service <span class="q-req">Required</span>
-                        <span class="info" tabindex="0" role="button" aria-label="About What needs service"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Pick every part that needs service, then what it is made of. The service owner is set from the parts.</span></span>
+                        <span class="info" tabindex="0" role="button" aria-label="About What needs service"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Pick every part that needs service, then what it is made of. Describe the problem in What needs doing. The service owner is set from the parts.</span></span>
                     </p>
                     <div class="parts" id="parts" role="group" aria-labelledby="lbl-parts"></div>
-                    <div id="partOtherBox" class="other-box hidden"><p class="q-sub"><label for="partOther">Other part</label></p><input id="partOther" class="txt" type="text" maxlength="120"></div>
-                    <p class="q-sub"><label for="partNotes">Describe the parts</label></p>
-                    <input id="partNotes" class="txt" type="text" maxlength="200" placeholder="2 black metal spindles, upper landing, third from the newel">
                 </div>
                 <div class="q">
                     <p class="q-title" id="lbl-origInstall">Original install date</p>
@@ -258,7 +261,7 @@
                 </div>
                 <div class="q">
                     <p class="q-title"><label for="work">What needs doing</label> <span class="q-req">Required</span></p>
-                    <textarea id="work" name="work" rows="3"></textarea>
+                    <textarea id="work" name="work" rows="3" placeholder="Powder coat chipped on top of the metal handrail, 2 ft at the landing. Touch up on site."></textarea>
                 </div>
                 <div class="q">
                     <p class="q-title">Likely cause</p>
@@ -1122,7 +1125,7 @@
                 sec('Contact & Site', [line('Contact', [t(f.contactName), t(f.contactPhone)].filter(Boolean).join(', ')),
                                        line('Site', f.site), block('Access', f.access)]);
                 sec('What & Where', [line('Area', [t(o('area', f.area)), t(f.location)].filter(Boolean).join(', ')),
-                                     line('Parts', (f.parts || []).map(p => ServicePlan.partLine(f, p)).join(', ')), line('Part details', f.partNotes),
+                                     line('Parts', (f.parts || []).map(p => ServicePlan.partLine(f, p)).join(', ')),
                                      line('Original install', f.origInstallLabel)]);
                 sec('Service', [line('Type', o('type', f.type)), block('What needs doing', f.work), line('Likely cause', n('cause', f.cause)),
                                 line('Preferred date', f.dateLabel)]);
@@ -1157,7 +1160,7 @@
                 put('Shop_Instructions', f.specs); put('Preferred_Date', ctx.dateIso);
                 put('Other_Details', ServicePlan.otherDetails(f));
                 Object.keys(ServicePlan.NOTES).forEach(k => { if (f[k]) put(ServicePlan.NOTES[k], (f.notes || {})[k]); });
-                put('Product_Details', (f.parts || []).map(p => ServicePlan.partLine(f, p)).concat(String(f.partNotes || '').trim() ? ['Details: ' + String(f.partNotes).trim()] : []).join('\n'));
+                put('Product_Details', (f.parts || []).map(p => ServicePlan.partLine(f, p)).join('\n'));
                 return r;
             },
             // What needs service (Jeff, Dec 15 2026): the parts, each with what it is made of. Clearer than
@@ -1173,8 +1176,7 @@
             ],
             partOf: (name) => ServicePlan.PARTS.find(x => x.name === name) || {},
             // "Spindles (metal)", "Other: newel cap".
-            partLine: (f, p) => p.name === 'Other' ? 'Other' + (String(f.partOther || '').trim() ? ': ' + String(f.partOther).trim() : '')
-                : p.name + (p.mat ? ' (' + p.mat.toLowerCase() + ')' : ''),
+            partLine: (f, p) => p.name + (p.mat ? ' (' + p.mat.toLowerCase() + ')' : ''),
             // The railing is full metal when its handrail, posts, wall rail or glass frame are metal and
             // none of them is wood. Spindles alone do not decide: metal spindles go in wood railings too.
             fullMetal: (parts) => {
@@ -1396,6 +1398,19 @@
             + '</label>').join('');
     });
 
+    // Likely cause is optional: a second click on the picked answer clears it (and closes its notes).
+    document.querySelectorAll('[data-choices="cause"] .choice').forEach(l => {
+        const inp = l.querySelector('input');
+        l.addEventListener('pointerdown', () => { l.dataset.was = inp.checked ? '1' : ''; });
+        l.addEventListener('click', (e) => {
+            if (l.dataset.was !== '1') return;
+            e.preventDefault();
+            l.dataset.was = '';
+            inp.checked = false;
+            inp.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    });
+
     // ---- Date fields: the Handoff calendar (a month at a time, weekends dimmer, today ringed) ----
     const dates = {};
     (() => {
@@ -1513,7 +1528,7 @@
         reportedBy: val('reportedBy'), reportedLabel: dayLabel(dates.reported.get()), urgency: val('urgency'),
         contactName: $('contactName').value, contactPhone: $('contactPhone').value, site: $('siteAddress').value, access: $('access').value,
         area: val('area'), location: $('location').value,
-        parts: partsPicked(), partOther: $('partOther').value, partNotes: $('partNotes').value,
+        parts: partsPicked(),
         origInstallLabel: dayLabel(dates.origInstall.get()),
         type: val('type') || 'Other', work: $('work').value, cause: val('cause'),
         billing: val('billing'), materials: val('materials') || 'No', materialList: $('materialList').value, materialFrom: val('materialFrom'),
@@ -1576,10 +1591,7 @@
                 if (!on) mats.querySelectorAll('input').forEach(x => { x.checked = false; });
             }
         });
-        const otherOn = !!document.querySelector('input[name="part"][value="Other"]:checked');
-        const otherWas = !$('partOtherBox').classList.contains('hidden');
-        $('partOtherBox').classList.toggle('hidden', !otherOn);
-        if (otherOn && !otherWas && booted) $('partOther').focus();
+
         Object.keys(ServicePlan.OTHER).forEach(k => {
             const box = $(k + 'OtherBox');
             if (!box) return;
@@ -1773,9 +1785,9 @@
             + ServicePlan.PARTS.map(pt => { const got = (f.parts || []).find(x => x.name === pt.name);
                 return '<span><span class="ps-cb' + (got ? ' on' : '') + '"></span>' + e(pt.name)
                     + (pt.mats.length ? ' (' + pt.mats.map(m => '<span class="ps-cb' + (got && got.mat === m ? ' on' : '') + '"></span>' + e(m)).join(' ') + ')' : '')
-                    + (pt.other ? (String(f.partOther || '').trim() ? ': ' + e(f.partOther) : '<span class="ps-line"></span>') : '') + '</span>'; }).join('')
+                    + (pt.other ? '<span class="ps-line"></span>' : '') + '</span>'; }).join('')
             + '</span></div>'
-            + field('Part details', f.partNotes, true) + '</div>'
+            + '</div>'
             + '<div class="ps-sec">Service</div><div class="ps-grid">'
             + opts('Service type', 'type', val('type'), true) + box('What needs doing', f.work, true) + opts('Likely cause', 'cause', f.cause, true) + field('Cause details', (f.notes || {}).cause, true) + '</div>'
             + '<div class="ps-sec">Billing, materials and labour</div><div class="ps-grid">'

@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 98 | 2026-12-15 | Service form: modern choices, compact parts (widget) | Improvement | Jeff: the buttons felt "1990s" and the parts section clunky with two text boxes. Single answers are now segmented controls (a grey track with the picked answer raised); parts are pills that fill in with a check mark, all on one wrapping row, each showing Wood / Metal (or the glass frame) beside it once picked. The Other part and Describe the parts boxes are gone: What needs doing is the one place to describe the problem (with an example). Likely cause can be cleared with a second click, which closes its notes box. | |
 
 ## Workflow (no change to the live product)
 
