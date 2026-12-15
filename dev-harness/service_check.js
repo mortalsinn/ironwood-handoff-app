@@ -95,11 +95,11 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   check(p && p.milestones.length === 1 && p.milestones[0].name === 'Service' && p.list_create_order[0] === 'Service tasks', 'one milestone Service');
   const sections = p ? p.project_description.split('\n\n').map(x => x.split('\n')[0]) : [];
   check(JSON.stringify(sections) === JSON.stringify(['Request', 'Contact & Site', 'What & Where', 'Service', 'Billing', 'Materials', 'Labour', 'Specs & Shop Instructions']), 'description sections: ' + sections.join(' | '));
-  check(p && /Reported by: Builder\n/.test(p.project_description) && /Contact: Dana Fox, 403-555-0142/.test(p.project_description) && /Area: Main stair, Upper landing/.test(p.project_description)
+  check(p && /Reported by: Builder \(Dana Fox, Test Customer, 403-555-0142\)\n/.test(p.project_description) && /Contact: Dana Fox, 403-555-0142/.test(p.project_description) && /Area: Main stair, Upper landing/.test(p.project_description)
     && /Parts: Spindles \(wood\), Treads, risers or stringers/.test(p.project_description) && /Original install: Thu, Jun 25, 2026/.test(p.project_description) && /Likely cause: Workmanship/.test(p.project_description)
     && /Urgency: Urgent/.test(p.project_description) && !/\\n/.test(p.project_description), 'description has every answer, real line breaks');
   check(p && p.status_posts && p.status_posts.length === 1 && p.status_posts[0].title === 'Service request' && p.status_posts[0].body === p.project_description
-    && /^Reported by Builder, /.test(p.status_posts[0].meta), 'Service request Status post: ' + (p && p.status_posts && p.status_posts[0].meta));
+    && /^Reported by Builder \(Dana Fox, Test Customer, 403-555-0142\), /.test(p.status_posts[0].meta), 'Service request Status post: ' + (p && p.status_posts && p.status_posts[0].meta));
   const perform = p && p.ordered_tasks.find(t => /Perform Service Work/.test(t.name));
   check(perform && perform.end_date === '12-23-2026', 'service work ends on the preferred date: ' + (perform && perform.end_date + ' ' + perform.end_time));
   check(perform && perform.person_responsible === '1003', 'service work owner Joel');

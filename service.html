@@ -135,6 +135,7 @@
         .pt-len { font-size: 12px; color: var(--c-text-2); white-space: nowrap; }
         .pt-when { grid-column: 1 / -1; font-size: 12px; color: var(--c-text-3); }
         .nowrap { white-space: nowrap; }
+        .field-note { margin: 5px 0 0; font-size: 12px; color: var(--c-text-3); }
         .field-err { margin: 6px 0 0; font-size: 12px; color: var(--c-bad); }
         .num[aria-invalid="true"] { border-color: var(--c-bad); }
         .plan-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
@@ -236,8 +237,8 @@
 
                 <h2 class="sec-h">What and where</h2>
                 <div class="q">
-                    <p class="q-title">Area</p>
-                    <div class="choices" data-choices="area" data-values="Main stair|Basement stair|Upper railing|Exterior|Other"></div>
+                    <p class="q-title">Areas</p>
+                    <div class="choices" data-choices="area" data-multi="1" data-values="Main stair|Basement stair|Upper railing|Exterior|Other"></div>
                     <p class="q-sub"><label for="location">Location</label></p>
                     <input id="location" class="txt" type="text" maxlength="120">
                 </div>
@@ -1124,7 +1125,8 @@
                 sec('Request', [line('Reported by', n('reportedBy', f.reportedBy)), line('Date reported', f.reportedLabel), line('Urgency', f.urgency)]);
                 sec('Contact & Site', [line('Contact', [t(f.contactName), t(f.contactPhone)].filter(Boolean).join(', ')),
                                        line('Site', f.site), block('Access', f.access)]);
-                sec('What & Where', [line('Area', [t(o('area', f.area)), t(f.location)].filter(Boolean).join(', ')),
+                const areas = (f.areas || (f.area ? [f.area] : [])).map(v => o('area', v));
+                sec('What & Where', [line(areas.length > 1 ? 'Areas' : 'Area', areas.concat(t(f.location) ? [t(f.location)] : []).join(', ')),
                                      line('Parts', (f.parts || []).map(p => ServicePlan.partLine(f, p)).join(', ')),
                                      line('Original install', f.origInstallLabel)]);
                 sec('Service', [line('Type', o('type', f.type)), block('What needs doing', f.work), line('Likely cause', n('cause', f.cause)),
@@ -1151,7 +1153,7 @@
                 put('Billing', f.billing); put('Service_Type', f.type); put('Reported_By', f.reportedBy);
                 put('Date_Reported', ctx.reportedIso); put('Urgency', f.urgency);
                 put('On_site_Contact', f.contactName); put('Site_Phone', f.contactPhone); put('Site_Address', f.site); put('Site_Access', f.access);
-                put('Area', f.area); put('Location', f.location); put('Product', ServicePlan.products(f));
+                put('Area', f.area || (f.areas || [])[0]); put('Areas', (f.areas || (f.area ? [f.area] : [])).slice()); put('Location', f.location); put('Product', ServicePlan.products(f));
                 put('Original_Install_Date', ctx.origInstallIso); put('What_Needs_Doing', f.work); put('Likely_Cause', f.cause);
                 put('Materials_Needed', f.materials === 'Yes' ? 'Yes' : 'No');
                 if (f.materials === 'Yes') { put('Materials', f.materialList); put('Material_From', f.materialFrom); }
@@ -1321,7 +1323,18 @@
     let existingProjects = null;          // names of the projects on this Deal; null until read
     let tagColors = {};                   // portal tag colours by lower-case name
     let busy = false;
-    const prefill = { contactName: '', contactPhone: '', site: '' };   // what the Deal filled in
+    const prefill = { contactName: '', contactPhone: '', site: '', account: '' };   // what the Deal filled in
+    // Caller details from the Deal (Jeff, Dec 15 2026): the contact, the company for a builder, the phone.
+    let callerAuto = '';
+    const callerFromDeal = (who) => who === 'Customer' || who === 'Builder'
+        ? [prefill.contactName, who === 'Builder' && prefill.account && prefill.account !== prefill.contactName ? prefill.account : '', prefill.contactPhone].filter(Boolean).join(', ') : '';
+    const fillCaller = () => {
+        const box = $('reportedByNotes'); if (!box) return;
+        const want = callerFromDeal(val('reportedBy'));
+        if (!box.value.trim() || box.value === callerAuto) { box.value = want; callerAuto = want; }
+        const note = $('callerNote');
+        if (note) note.classList.toggle('hidden', !(callerAuto && box.value === callerAuto));
+    };
     const fillFromDeal = () => { $('contactName').value = prefill.contactName; $('contactPhone').value = prefill.contactPhone; $('siteAddress').value = prefill.site; };
     // A yes/no question inside the page (the CRM pop-up blocks the browser's own confirm box).
     const confirmBox = (text, yesLabel) => new Promise(done => {
@@ -1381,7 +1394,8 @@
             const box = document.createElement('div');
             box.className = 'other-box notes-box hidden';
             box.id = name + 'NotesBox';
-            box.innerHTML = '<p class="q-sub"><label for="' + name + 'Notes">' + NOTES_UI[name].label + '</label></p><input id="' + name + 'Notes" class="txt" type="text" maxlength="200">';
+            box.innerHTML = '<p class="q-sub"><label for="' + name + 'Notes">' + NOTES_UI[name].label + '</label></p><input id="' + name + 'Notes" class="txt" type="text" maxlength="200">'
+                + (name === 'reportedBy' ? '<p class="field-note hidden" id="callerNote">From the Deal. Confirm or change it.</p>' : '');
             g.insertAdjacentElement('afterend', box);
         }
         if (otherLabel && ServicePlan.OTHER[name]) {
@@ -1527,7 +1541,8 @@
     const readForm = () => ({
         reportedBy: val('reportedBy'), reportedLabel: dayLabel(dates.reported.get()), urgency: val('urgency'),
         contactName: $('contactName').value, contactPhone: $('contactPhone').value, site: $('siteAddress').value, access: $('access').value,
-        area: val('area'), location: $('location').value,
+        areas: Array.from(document.querySelectorAll('input[name="area"]:checked')).map(i => i.value),
+        area: (document.querySelector('input[name="area"]:checked') || {}).value || '', location: $('location').value,
         parts: partsPicked(),
         origInstallLabel: dayLabel(dates.origInstall.get()),
         type: val('type') || 'Other', work: $('work').value, cause: val('cause'),
@@ -1677,9 +1692,12 @@
         const m = $('ftrMsg');
         if (!m.dataset.result) { m.className = 'ftr-msg' + (isBad ? ' bad' : ''); m.innerHTML = reason ? '<span>' + reasonHtml + '</span>' : ''; }
     };
-    $('svcForm').addEventListener('input', () => { if (!doneLock) delete $('ftrMsg').dataset.result; refresh(); });
+    $('svcForm').addEventListener('input', (e) => {
+        if (e.target && e.target.id === 'reportedByNotes' && $('callerNote')) $('callerNote').classList.toggle('hidden', !(callerAuto && e.target.value === callerAuto));
+        if (!doneLock) delete $('ftrMsg').dataset.result; refresh(); });
     $('svcForm').addEventListener('change', (e) => {
         if (!doneLock) delete $('ftrMsg').dataset.result;
+        if (e.target && e.target.name === 'reportedBy') fillCaller();
         if (e.target && (e.target.name === 'part' || /^mat\d+$/.test(e.target.name || '')) && !touched.has('ownService')) {
             const d = findUser(ServicePlan.ownerTerms(partsPicked()));
             if (d) $('ownService').value = d.id;
@@ -1780,7 +1798,7 @@
             + '<div class="ps-sec">Contact and site</div><div class="ps-grid">'
             + field('On-site contact', f.contactName) + field('Phone', f.contactPhone) + field('Site address', f.site, true) + box('Site access', f.access) + '</div>'
             + '<div class="ps-sec">What and where</div><div class="ps-grid">'
-            + opts('Area', 'area', f.area, true) + field('Location', f.location, true) + field('Original install', f.origInstallLabel)
+            + opts('Areas', 'area', f.areas || [], true) + field('Location', f.location, true) + field('Original install', f.origInstallLabel)
             + '<div class="ps-f wide"><span class="ps-l">What needs service</span><span class="ps-opts">'
             + ServicePlan.PARTS.map(pt => { const got = (f.parts || []).find(x => x.name === pt.name);
                 return '<span><span class="ps-cb' + (got ? ' on' : '') + '"></span>' + e(pt.name)
@@ -1808,6 +1826,7 @@
         document.querySelectorAll('#svcForm input[type="text"], #svcForm input[type="tel"], #svcForm input[type="number"], #svcForm textarea').forEach(i => { i.value = ''; });
         dates.origInstall.set('', true); dates.svcDate.set('', true); dates.reported.set(todayIso(), true);
         touched.clear();
+        callerAuto = '';
         doneLock = null;
         delete $('ftrMsg').dataset.result;
         fillFromDeal();
@@ -1981,6 +2000,7 @@
                     if (!$('siteAddress').value && prefill.site) $('siteAddress').value = prefill.site;
                     const c = dr.Contact_Name;
                     if (c && c.name) prefill.contactName = c.name;
+                    if (dr.Account_Name && dr.Account_Name.name) prefill.account = String(dr.Account_Name.name).trim();
                     if (c && c.name && !$('contactName').value) $('contactName').value = c.name;
                     if (c && c.id) {
                         try {

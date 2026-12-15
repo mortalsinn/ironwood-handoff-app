@@ -126,14 +126,14 @@ test('the Service Requests record: every answer, the Deal links, empty ones left
     assert.deepEqual(r, { Name: 'SERVICE - X', Deal: { id: '11' }, Contact: { id: '22' }, Account: { id: '33' }, Owner: { id: '44' }, Status: 'Requested',
         Billing: 'Charge', Service_Type: 'Repair', Reported_By: 'Builder', Date_Reported: '2026-12-15', Urgency: 'Urgent', On_site_Contact: 'Dana Fox',
         Site_Phone: '403-555-0142', Site_Address: '12 Elm St SW', Site_Access: 'Lockbox', Area: 'Main stair', Location: 'Upper landing',
-        Product: ['Wood railing', 'Stairs'], Product_Details: 'Handrail (wood)\nTreads, risers or stringers', Original_Install_Date: '2026-06-25', What_Needs_Doing: 'Fix it', Likely_Cause: 'Workmanship',
+        Areas: ['Main stair'], Product: ['Wood railing', 'Stairs'], Product_Details: 'Handrail (wood)\nTreads, risers or stringers', Original_Install_Date: '2026-06-25', What_Needs_Doing: 'Fix it', Likely_Cause: 'Workmanship',
         Materials_Needed: 'Yes', Materials: 'Oak baluster', Material_From: 'Wood shop', Crew_Size: 2, Estimated_Hours: 3.5, Shop_Instructions: 'Match stain',
         Preferred_Date: '2026-12-23' });
     const bare = plain(P.record(Object.assign({}, base, { materials: 'No' }), { name: 'SERVICE - X', dealId: '11' }));
     assert.deepEqual(Object.keys(bare), ['Name', 'Deal', 'Status', 'Billing', 'Service_Type', 'What_Needs_Doing', 'Materials_Needed', 'Crew_Size', 'Estimated_Hours']);
     // Every field name is one of the module's.
     const FIELDS = ['Name', 'Deal', 'Contact', 'Account', 'Owner', 'Status', 'Billing', 'Service_Type', 'Reported_By', 'Date_Reported', 'Urgency', 'On_site_Contact',
-        'Site_Phone', 'Site_Address', 'Site_Access', 'Area', 'Location', 'Product', 'Original_Install_Date', 'What_Needs_Doing', 'Likely_Cause', 'Materials_Needed',
+        'Site_Phone', 'Site_Address', 'Site_Access', 'Area', 'Areas', 'Location', 'Product', 'Original_Install_Date', 'What_Needs_Doing', 'Likely_Cause', 'Materials_Needed',
         'Materials', 'Material_From', 'Crew_Size', 'Estimated_Hours', 'Shop_Instructions', 'Preferred_Date', 'Project_ID', 'Project_Link',
         'Product_Details', 'Other_Details', 'Caller_Details', 'Cause_Details', 'Billing_Notes'];
     Object.keys(r).forEach(k => assert.ok(FIELDS.indexOf(k) !== -1, k));
@@ -288,4 +288,12 @@ test('when each task runs: the work on the service date at its own hours, never 
 
 test('glass panels ask for the frame, by name', () => {
     assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', parts: [{ name: 'Glass panels', mat: '' }] }))), ['Glass panels frame']);
+});
+
+test('several areas: all listed, Area keeps the first for the picklist', () => {
+    const f = Object.assign({}, base, { materials: 'No', areas: ['Main stair', 'Upper railing', 'Other'], area: 'Main stair', location: 'Landing', other: { area: 'Loft' } });
+    assert.ok(P.description(f).includes('Areas: Main stair, Upper railing, Other (Loft), Landing'), P.description(f));
+    const r = P.record(f, { name: 'X' });
+    assert.equal(r.Area, 'Main stair'); assert.deepEqual(plain(r.Areas), ['Main stair', 'Upper railing', 'Other']);
+    assert.ok(/data-choices="area" data-multi="1"/.test(svc));
 });

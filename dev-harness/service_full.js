@@ -66,7 +66,18 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   }
   await click(page, 'cause', 'Other trades'); await sleep(80);
   check(/Drywaller/.test(await page.evaluate(() => document.getElementById('causeNotes').placeholder)), 'cause example follows the answer');
+  // Caller details come from the Deal for a customer or builder, with a note to confirm
+  await click(page, 'reportedBy', 'Customer'); await sleep(100);
+  let cd = await page.evaluate(() => [document.getElementById('reportedByNotes').value, !document.getElementById('callerNote').classList.contains('hidden')]);
+  check(cd[0] === 'Madison Vercammen, 403-555-0142' && cd[1], 'Customer: caller filled from the Deal, "confirm or change" shown: ' + cd[0]);
+  await click(page, 'reportedBy', 'Ironwood staff'); await sleep(100);
+  cd = await page.evaluate(() => [document.getElementById('reportedByNotes').value, !document.getElementById('callerNote').classList.contains('hidden')]);
+  check(cd[0] === '' && !cd[1], 'Ironwood staff: the Deal fill is taken back out');
+  await click(page, 'reportedBy', 'Builder'); await sleep(100);
   await type(page, 'reportedByNotes', 'Sam, Brookfield site super, 403-555-0100');
+  await click(page, 'reportedBy', 'Customer'); await sleep(100); await click(page, 'reportedBy', 'Builder'); await sleep(100);
+  cd = await page.evaluate(() => [document.getElementById('reportedByNotes').value, !document.getElementById('callerNote').classList.contains('hidden')]);
+  check(cd[0] === 'Sam, Brookfield site super, 403-555-0100' && !cd[1], 'a typed caller is kept when the answer changes, note hidden');
   await type(page, 'causeNotes', 'Drywaller dented two spindles');
   await type(page, 'billingNotes', 'PO 4471');
 
@@ -93,6 +104,10 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   check(await owner(page, 'ownService') === 'Joel Brandt', 'stairs and railing parts: Joel');
 
   // Other boxes
+  await click(page, 'area', 'Main stair'); await click(page, 'area', 'Upper railing'); await sleep(80);
+  const areas = await page.evaluate(() => Array.from(document.querySelectorAll('input[name="area"]:checked')).map(i => i.value));
+  check(JSON.stringify(areas) === '["Main stair","Upper railing"]', 'several areas can be picked: ' + areas.join(', '));
+  await click(page, 'area', 'Main stair'); await click(page, 'area', 'Upper railing'); await sleep(80);
   await click(page, 'area', 'Other'); await sleep(80);
   check(await shown(page, 'areaOtherBox'), 'Area: Other opens its box');
   await type(page, 'areaOther', 'Loft landing');

@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 99 | 2026-12-15 | Service form: caller from the Deal, several areas (widget + CRM field) | Improvement | Jeff: picking Customer or Builder fills Caller details from the Deal (contact name, the company for a builder, phone) with "From the Deal. Confirm or change it."; a typed caller is never overwritten. Areas is now multi-select (several areas on one service); saved to the new Service Requests field Areas (created by API), Area keeps the first for the existing picklist, and the description lists them all. | |
 
 ## Workflow (no change to the live product)
 
