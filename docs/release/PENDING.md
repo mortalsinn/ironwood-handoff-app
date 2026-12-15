@@ -7,7 +7,6 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
-| 111 | 2026-12-15 | Handoff and Service: project Feed posts (Zoho function) | Fix | The Feed posts made from the Deal's notes (and the service request post) lost every capital letter, number and colon ("ote / effery han" for "Note / Jeffery Chan"), and line breaks inside a note ran together. Cause: Deluge keeps a backslash in a string as written, so the doubled backslashes in the function's text-cleaning patterns matched the wrong characters. Every pattern now uses single backslashes, in create_handoff_tasks and fill_service_from_deal (the address-from-Deal-name rule also starts working). Since Nov 25 2026. | (this commit) |
 
 ## Workflow (no change to the live product)
 
@@ -29,6 +28,7 @@ Checks, automation and tooling. They change nothing customers see.
 
 | Date live | # | Area | Type | Change | Commit | Release |
 |---|---|---|---|---|---|---|
+| 2026-12-15 | 111 | Handoff and Service: project Feed posts (Zoho function) | Fix | The Feed posts made from the Deal's notes (and the service request post) lost every capital letter, number and colon ("ote / effery han" for "Note / Jeffery Chan"), and line breaks inside a note ran together. Cause: Deluge keeps a backslash in a string as written, so the doubled backslashes in the function's text-cleaning patterns matched the wrong characters. Every pattern now uses single backslashes, in create_handoff_tasks and fill_service_from_deal (the address-from-Deal-name rule also starts working). Since Nov 25 2026. | d6b68d2 | d6b68d2 (Zoho functions saved) |
 | 2026-12-15 | 110 | Service form: the service sheet PDF (widget) | Improvement | Jeff: the sheet was hard to read at a glance and the text looked broken. Now a ruled form: each section framed with a dark title bar, labels in grey cells, answers in bold in white cells, Arial throughout, rendered at 3x as a sharp image (was a soft JPEG). An answered question shows only its answer; an unanswered one keeps its tick boxes. One letter page. | c73aa0d | c73aa0d |
 | 2026-12-15 | 109 | Service form: live progress screen (widget) | Improvement | Jeff: a loading screen like the Handoff app's while Create runs. A white progress card over the form: percent, bar, the current step and seconds, and a checklist (Saving the service request, Saving the service sheet (PDF), then the Zoho function's own steps read live from the CRM variable handoff_progress: Creating the project, Tagging, Linking the Deal, Milestone and task list, Creating tasks (n of m), Assignment email, Copying files and posting notes). It closes on "Service project created", or at once on an error, which shows in the footer as before. | 4d8aedf | 4d8aedf |
 | 2026-12-15 | 108 | Service form: Escape hands focus back (widget) | Fix | Jeff: after closing, the Handoff to Production menu needed two clicks. Closing with Escape now gives the keyboard back to the Deal page before the pop-up closes (closing with Zoho's X is Zoho's own behaviour). | da1ce63 | da1ce63 |
