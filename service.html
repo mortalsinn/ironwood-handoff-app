@@ -2297,6 +2297,7 @@
         // 2. The project, linked back to the record.
         if (recId && !noProject) {
             payload.service_request_id = recId;
+            payload.sheet_file = fname;
             msg.textContent = 'Creating ' + payload.project_name + ' in Zoho Projects.';
             await Progress.step('project');
             let res = null, out = '', lost = false;

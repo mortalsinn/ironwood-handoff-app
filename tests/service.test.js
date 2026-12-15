@@ -325,3 +325,14 @@ test('estimates: read by service_deal_estimates, no secrets in the repo; Escape 
     assert.equal(P.record(Object.assign({}, f, { billing: 'No charge' }), { name: 'X' }).Estimate_Number, undefined);
     assert.ok(/e\.key !== 'Escape'/.test(svc) && /ZOHO\.CRM\.UI\.Popup\.close\(\)/.test(svc));
 });
+
+test('the service sheet PDF is uploaded last, after CRM Notes.txt, so the project Feed shows it', () => {
+    const dg = fs.readFileSync(path.join(__dirname, '..', 'deluge_handoff_function.dg'), 'utf8');
+    const svc = fs.readFileSync(path.join(__dirname, '..', 'service.html'), 'utf8');
+    assert.ok(/payload\.sheet_file = fname;/.test(svc));
+    assert.ok(/sheetFileName = ifnull\(payloadData\.get\("sheet_file"\),""\)\.trim\(\);/.test(dg));
+    // Held back in the attachment loop, uploaded after the notes file.
+    assert.ok(/if\(sheetFileName != "" && attName == sheetFileName\)\s*\{\s*sheetFile = attFile;\s*sheetHeld = true;\s*\}\s*else/.test(dg));
+    assert.ok(dg.indexOf('notesFile = notesText.toFile("CRM Notes.txt");') < dg.indexOf('if(sheetHeld)'));
+    assert.ok(/"content":sheetFile,/.test(dg) && /sheetFileName\.replaceAll\("\\\+","%2B"\)/.test(dg));
+});

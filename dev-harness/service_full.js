@@ -235,6 +235,7 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   const p = res.p || {}, rec = res.rec || {};
   check(p.project_name === 'SERVICE - Madison Vercammen - STAIR & RAIL - 12 Test St SW', 'project name ' + p.project_name);
   check(p.project_group === 'Service' && p.job_address === '12 Test St SW', 'Service group and site address sent');
+  check(p.sheet_file === 'SERVICE - Madison Vercammen - STAIR & RAIL - 12 Test St SW.pdf', 'sheet file name sent for the last upload: ' + p.sheet_file);
   const pw = (p.ordered_tasks || []).find(t => /Perform Service Work/.test(t.name)) || {};
   check(pw.start_date === '12-30-2026' && pw.end_date === '12-30-2026' && pw.start_time === '08:00' && pw.end_time === '12:00', 'Zoho task: Perform Service Work Dec 30 8:00 AM to 12:00 PM (' + [pw.start_date, pw.start_time, pw.end_date, pw.end_time].join(' ') + ')');
   check(Math.abs((pw.days || 0) - 4 / 9) < 0.01, 'Zoho task length 4 h (' + pw.days + ' days)');

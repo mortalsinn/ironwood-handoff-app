@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 113 | 2026-12-15 | Service project: the PDF sheet shows in the Feed (widget + function) | Improvement | Jeff: the project Feed showed CRM Notes.txt instead of the service PDF. The Feed card shows the newest upload, and CRM Notes.txt went up last. The form now sends the sheet's file name; create_handoff_tasks holds that file back while copying the Deal's attachments and uploads it after CRM Notes.txt. A handoff is unchanged. | (this commit) |
 
 ## Workflow (no change to the live product)
 
