@@ -252,11 +252,11 @@
                     <div class="date-wrap" data-date="svcDate" data-past="0" data-future="1"></div>
                 </div>
                 <div class="q">
-                    <p class="q-title">Owners</p>
+                    <p class="q-title">Owners
+                        <span class="info" tabindex="0" role="button" aria-label="About Owners"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">The service owner schedules the visit and arranges the materials and the work. Stairs: Tom. Metal railings: Jeffery. Other railings: Joel.</span></span>
+                    </p>
                     <div class="owners">
-                        <div><label for="ownSchedule">Schedule with customer</label><select id="ownSchedule" data-role="SCHEDULE"></select></div>
-                        <div id="ownMaterialsWrap"><label for="ownMaterials">Materials</label><select id="ownMaterials" data-role="MATERIALS"></select></div>
-                        <div><label for="ownService">Service work</label><select id="ownService" data-role="SERVICE"></select></div>
+                        <div><label for="ownService">Service owner</label><select id="ownService" data-role="SERVICE"></select></div>
                         <div id="ownInvoiceWrap"><label for="ownInvoice">Invoice</label><select id="ownInvoice" data-role="INVOICE"></select></div>
                     </div>
                 </div>
@@ -1026,25 +1026,17 @@
                 const t = String(s || '').replace(/[\r\n\t]+/g, ', ').replace(/["\\]/g, '').replace(/\s+/g, ' ').replace(/(, )+/g, ', ').trim().replace(/^,|,$/g, '').trim();
                 return t.length > n ? t.slice(0, n - 1).trim() + '\u2026' : t;
             },
-            // The tasks, in work order. role: who owns it (SCHEDULE, MATERIALS, SERVICE, INVOICE). cat: the
-            // scheduler category, set here (the Handoff scheduler is shared unchanged).
+            // The tasks. One person owns the service (Jeff, Dec 15 2026): they schedule it with the
+            // customer, sort out materials and who does the work; the form records the service so it is
+            // not lost. role: SERVICE, or INVOICE for the final invoice on a charged service (as on a new
+            // job). cat: the scheduler category (the Handoff scheduler is shared unchanged).
             tasks: (f) => {
                 const out = [];
                 const add = (t) => out.push(Object.assign({ site: false, esa: false, note: '' }, t));
-                add({ name: 'Schedule Service with Customer', unit: 'days', amount: 1, role: 'SCHEDULE', cat: 'scheduling' });
-                if (f.materials === 'Yes') {
-                    const list = ServicePlan.oneLine(f.materialList, 90);
-                    add({ name: 'Order Materials', unit: 'days', amount: 2, role: 'MATERIALS', cat: 'ordering', note: list ? ' (' + list + ')' : '' });
-                    if (f.materialFrom === 'Wood shop' || f.materialFrom === 'Metal shop') {
-                        add({ name: 'Manufacture Materials', unit: 'days', amount: 1, role: 'MATERIALS', cat: 'production', note: ' (' + f.materialFrom + ')' });
-                    }
-                }
                 const hours = Math.max(0.25, Math.round((parseFloat(f.hours) || 1) * 4) / 4);
                 const crew = Math.max(1, parseInt(f.crew, 10) || 1);
                 add({ name: 'Perform Service Work', unit: 'hrs', amount: hours, role: 'SERVICE', cat: 'fixed', site: true, esa: true,
                       note: ' (crew of ' + crew + ')' });
-                add({ name: 'Service Photos', unit: 'hrs', amount: 1, role: 'SERVICE', cat: 'checks', site: true });
-                add({ name: 'Follow Up with Customer', unit: 'days', amount: 1, role: 'SCHEDULE', cat: 'closeout' });
                 if (f.billing === 'Charge') add({ name: 'Send Final Invoice', unit: 'hrs', amount: 2, role: 'INVOICE', cat: 'closeout' });
                 return out;
             },
@@ -1098,6 +1090,14 @@
                 put('Shop_Instructions', f.specs); put('Preferred_Date', ctx.dateIso);
                 put('Other_Details', ServicePlan.otherDetails(f));
                 return r;
+            },
+            // Who owns the service, by product: Tom all stairs, Jeffery all metal (Metalcraft), Joel every
+            // other railing. Two products with different owners, or none picked: Joel.
+            ownerTerms: (products) => {
+                const of = (p) => p === 'Stairs' ? 'tom' : p === 'Metal railing' ? 'jeffery' : 'joel';
+                const set = Array.from(new Set((products || []).map(of)));
+                const who = set.length === 1 ? set[0] : 'joel';
+                return { tom: ['thomas', 'tom'], jeffery: ['jeffery', 'jeffrey'], joel: ['joel'] }[who];
             },
             // "Other" answers carry what was typed: "Other (Loft landing)". The keys are the choice groups.
             OTHER: { reportedBy: 'Other trade', area: 'Other', product: 'Other', type: 'Other', cause: 'Other trades' },
@@ -1264,9 +1264,9 @@
     const keyOf = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const hidden = (u) => HIDDEN.some(h => [u.name, u.full_name, u.email].some(c => keyOf(c) && keyOf(c).indexOf(h) !== -1));
     const findUser = (terms) => users.find(u => u.name && terms.some(t => u.name.toLowerCase().indexOf(t) !== -1)) || null;
-    const DEFAULTS = { SCHEDULE: ['matthew', 'matt'], SERVICE: ['joel'], INVOICE: ['jeffery', 'jeffrey'] };
+    const DEFAULTS = { INVOICE: ['jeffery', 'jeffrey'] };
     const val = (n) => (document.querySelector('input[name="' + n + '"]:checked') || {}).value || '';
-    const materialDefault = () => (val('materialFrom') === 'Metal shop' ? ['jeffery', 'jeffrey'] : ['thomas', 'tom']);
+    const productsPicked = () => Array.from(document.querySelectorAll('input[name="product"]:checked')).map(i => i.value);
     const touched = new Set();
     const fillOwners = () => {
         const opts = '<option value="">Unassigned</option>' + users.map(u => '<option value="' + esc(u.id) + '">' + esc(u.name) + '</option>').join('');
@@ -1274,13 +1274,13 @@
             const keep = sel.value;
             sel.innerHTML = opts;
             const role = sel.getAttribute('data-role');
-            const def = findUser(role === 'MATERIALS' ? materialDefault() : DEFAULTS[role]);
+            const def = findUser(role === 'SERVICE' ? ServicePlan.ownerTerms(productsPicked()) : DEFAULTS[role]);
             sel.value = touched.has(sel.id) && keep ? keep : (def ? def.id : '');
         });
     };
     document.querySelectorAll('.owners select').forEach(sel => sel.addEventListener('change', () => { touched.add(sel.id); refresh(); }));
     const ownerOf = (role) => {
-        const id = ({ SCHEDULE: $('ownSchedule'), MATERIALS: $('ownMaterials'), SERVICE: $('ownService'), INVOICE: $('ownInvoice') }[role] || {}).value || '';
+        const id = ({ SERVICE: $('ownService'), INVOICE: $('ownInvoice') }[role] || {}).value || '';
         return users.find(u => String(u.id) === String(id)) || null;
     };
 
@@ -1334,7 +1334,7 @@
     // ---- Preview ----
     // The length shown is the scheduled length, so it agrees with the dates beside it.
     const lenText = (r) => r.unit === 'days' && r.t.keptDays ? r.t.keptDays + (r.t.keptDays === 1 ? ' day' : ' days') : S.fmt.duration(Math.round(r.t.minutes));
-    const OWNER_IDS = ['ownSchedule', 'ownMaterials', 'ownService', 'ownInvoice'];
+    const OWNER_IDS = ['ownService', 'ownInvoice'];
     const stateKey = () => JSON.stringify([readForm(), OWNER_IDS.map(id => $(id).value)]);
     // After a create: the button stays "Created" and the plan keeps the created name until an answer changes.
     const checkLock = () => { if (doneLock && stateKey() !== doneLock.snap) { doneLock = null; delete $('ftrMsg').dataset.result; } };
@@ -1371,7 +1371,6 @@
                 + '<span class="pt-when">' + when + '</span></div>';
         }).join('');
         $('planTags').innerHTML = '<span class="tags-lbl">Tags</span>' + ServicePlan.tags(p.f).map(t => '<span class="tag">' + esc(t) + '</span>').join('');
-        $('ownMaterialsWrap').classList.toggle('hidden', p.f.materials !== 'Yes');
         $('ownInvoiceWrap').classList.toggle('hidden', p.f.billing !== 'Charge');
         if (!busy) gate();
     };
@@ -1405,9 +1404,9 @@
     $('svcForm').addEventListener('input', () => { if (!doneLock) delete $('ftrMsg').dataset.result; refresh(); });
     $('svcForm').addEventListener('change', (e) => {
         if (!doneLock) delete $('ftrMsg').dataset.result;
-        if (e.target && e.target.name === 'materialFrom' && !touched.has('ownMaterials')) {
-            const d = findUser(materialDefault());
-            if (d) $('ownMaterials').value = d.id;
+        if (e.target && e.target.name === 'product' && !touched.has('ownService')) {
+            const d = findUser(ServicePlan.ownerTerms(productsPicked()));
+            if (d) $('ownService').value = d.id;
         }
         refresh();
     });
@@ -1425,7 +1424,7 @@
                      days: (r.unit === 'hrs' ? r.amount : r.amount * HOURS_PER_DAY) / HOURS_PER_DAY, chain_group: 0,
                      start_time: tm(r.t.start), end_time: tm(r.t.end), list: ServicePlan.LIST };
         });
-        const owner = ownerOf('SCHEDULE');
+        const owner = ownerOf('SERVICE');
         const first = p.rows[0].t.start, last = p.rows[p.rows.length - 1].t.end;
         const desc = ServicePlan.description(f);
         return {

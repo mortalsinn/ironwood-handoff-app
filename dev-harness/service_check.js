@@ -61,8 +61,8 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   await fill(page, FULL);
   await pickDate(page, 'origInstall', '2026-06-25');
   await pickDate(page, 'svcDate', '2026-12-23');
-  const owners = await page.evaluate(() => ['ownSchedule', 'ownMaterials', 'ownService', 'ownInvoice'].map(id => { const s = document.getElementById(id); return s.options[s.selectedIndex].text; }));
-  check(owners.join(',') === 'Matthew De Man,Thomas Reid,Joel Brandt,Jeffery Chan', 'owners default: ' + owners.join(', '));
+  const owners = await page.evaluate(() => ['ownService', 'ownInvoice'].map(id => { const s = document.getElementById(id); return s.options[s.selectedIndex].text; }));
+  check(owners.join(',') === 'Joel Brandt,Jeffery Chan', 'owners default (wood railing and stairs: Joel): ' + owners.join(', '));
   if (process.env.SHOTS) {
     for (const [w, hh] of [[1440, 900], [740, 640], [390, 844]]) {
       await page.setViewport({ width: w, height: hh });
@@ -85,8 +85,7 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
     'Service Requests record: every answer, Deal and Contact linked');
   check(r.links.request && /zp\/projects\/1768463000099990001/.test(r.links.project), 'links to the record and the project');
   check(p && p.project_name === 'SERVICE - Test Customer - RAIL - 12 Test St SW', 'project name ' + (p && p.project_name));
-  check(p && JSON.stringify(names(p)) === JSON.stringify(['[Service] Schedule Service with Customer', '[Service] Order Materials (Oak balusters x2, Brass pins)',
-    '[Service] Manufacture Materials (Wood shop)', '[Service] Perform Service Work (crew of 2)', '[Service] Service Photos', '[Service] Follow Up with Customer', '[Service] Send Final Invoice']), 'tasks: ' + (p && names(p).join(' | ')));
+  check(p && JSON.stringify(names(p)) === JSON.stringify(['[Service] Perform Service Work (crew of 2)', '[Service] Send Final Invoice']), 'tasks: ' + (p && names(p).join(' | ')));
   check(p && JSON.stringify(p.project_tags.map(t => t.name)) === '["Service"]', 'tags: Service');
   check(p && p.milestones.length === 1 && p.milestones[0].name === 'Service' && p.list_create_order[0] === 'Service tasks', 'one milestone Service');
   const sections = p ? p.project_description.split('\n\n').map(x => x.split('\n')[0]) : [];
@@ -110,7 +109,7 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   await sleep(500);
   await fill(page, { reportedBy: 'Customer', type: 'Warranty', billing: 'No charge', work: 'Adjust the gate latch.', materials: 'No', crew: '1', hours: '1.5' });
   r = await create(page); p = r.p;
-  check(p && JSON.stringify(names(p)) === JSON.stringify(['[Service] Schedule Service with Customer', '[Service] Perform Service Work (crew of 1)', '[Service] Service Photos', '[Service] Follow Up with Customer']), 'labour only, no charge: ' + (p && names(p).join(' | ')));
+  check(p && JSON.stringify(names(p)) === JSON.stringify(['[Service] Perform Service Work (crew of 1)']), 'labour only, no charge: ' + (p && names(p).join(' | ')));
   check(p && JSON.stringify(p.project_tags.map(t => t.name)) === '["Service","No Charge"]', 'tags: Service, No Charge');
   check(p && /Materials\nNone \(labour only\)/.test(p.project_description) && /Billing\nNo charge/.test(p.project_description) && !/What & Where/.test(p.project_description), 'description: labour only, no charge, empty sections left out');
   if (p) fs.writeFileSync(path.join(tmp, 'service-labour.json'), JSON.stringify(p));
@@ -119,23 +118,23 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   // 3. Metal shop materials; the Deal already has a service project: SERVICE 2.
   ({ browser, page, logs } = await h.open({ file: FILE, nowMs: Date.UTC(2026, 11, 15, 16, 0), stub: { dealId: '9001', deal: DEAL, projects: [{ name: 'Test Customer - RAIL - 12 Test St SW - Production' }, { name: 'SERVICE - Test Customer - RAIL - 12 Test St SW' }] } }));
   await sleep(500);
-  await fill(page, { reportedBy: 'Ironwood staff', billing: 'Charge', work: 'Replace a bent post.', materials: 'Yes', materialList: '42" post', materialFrom: 'Metal shop', crew: '2', hours: '4' });
-  const matOwner = await page.evaluate(() => { const s = document.getElementById('ownMaterials'); return s.options[s.selectedIndex].text; });
-  check(matOwner === 'Jeffery Chan', 'metal shop materials owner Jeffery');
+  await fill(page, { reportedBy: 'Ironwood staff', billing: 'Charge', work: 'Replace a bent post.', materials: 'Yes', materialList: '42" post', materialFrom: 'Metal shop', crew: '2', hours: '4', product: ['Metal railing'] });
+  const svcOwner = await page.evaluate(() => { const s = document.getElementById('ownService'); return s.options[s.selectedIndex].text; });
+  check(svcOwner === 'Jeffery Chan', 'metal railing: service owner Jeffery');
   r = await create(page); p = r.p;
   check(p && p.project_name === 'SERVICE 2 - Test Customer - RAIL - 12 Test St SW', 'second service: ' + (p && p.project_name));
-  check(p && names(p).some(n => n === '[Service] Manufacture Materials (Metal shop)') && names(p).some(n => n === '[Service] Order Materials (42 post)'), 'metal shop tasks, quotes dropped from the name');
+  check(p && !names(p).some(n => /Materials/.test(n)) && /42" post/.test(p.project_description), 'materials recorded in the description, no materials tasks');
+  check(p && p.project_owner === '1004' && p.ordered_tasks[0].person_responsible === '1004', 'project and work owned by Jeffery');
   if (p) fs.writeFileSync(path.join(tmp, 'service-metal.json'), JSON.stringify(p));
   await browser.close();
 
   // 4. Supplier materials: ordered, not made.
   ({ browser, page, logs } = await h.open({ file: FILE, nowMs: Date.UTC(2026, 11, 15, 16, 0) }));
   await sleep(500);
-  await fill(page, { reportedBy: 'Other trade', billing: 'Charge', work: 'New glass panel.', materials: 'Yes', materialList: 'Tempered panel 36 x 42', materialFrom: 'Supplier', crew: '2', hours: '2' });
+  await fill(page, { reportedBy: 'Other trade', billing: 'Charge', work: 'Loose tread.', materials: 'Yes', materialList: 'Oak tread', materialFrom: 'Supplier', crew: '2', hours: '2', product: ['Stairs'] });
   r = await create(page); p = r.p;
-  check(p && names(p).some(n => /Order Materials/.test(n)) && !names(p).some(n => /Manufacture Materials/.test(n)), 'supplier: ordered, not made');
-  const supOwner = p && p.ordered_tasks.find(t => /Order Materials/.test(t.name)).person_responsible;
-  check(supOwner === '1001', 'supplier materials owner Tom');
+  check(p && JSON.stringify(names(p)) === JSON.stringify(['[Service] Perform Service Work (crew of 2)', '[Service] Send Final Invoice']), 'stairs: the work and the invoice');
+  check(p && p.ordered_tasks[0].person_responsible === '1001' && p.ordered_tasks[1].person_responsible === '1004', 'stairs: Tom does the work, Jeffery the invoice');
   if (p) fs.writeFileSync(path.join(tmp, 'service-supplier.json'), JSON.stringify(p));
   const errs = logs.filter(l => /PAGEERROR/.test(l));
   check(!errs.length, 'no page errors ' + errs.join('; '));

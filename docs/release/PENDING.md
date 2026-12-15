@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 87 | 2026-12-15 | Service project: one owner (widget) | Improvement | Jeff: the service form records the service so it is not lost; one person owns it, schedules it with the customer and works out who fixes what. The project now has Perform Service Work, plus Send Final Invoice (Jeffery) when it is charged; Schedule Service with Customer, Order and Manufacture Materials, Service Photos and Follow Up with Customer are gone (materials stay in the description and the record). The service owner (and project owner) is set by product: Stairs Tom, Metal railing Jeffery, any other railing Joel; mixed products default to Joel and can be changed under Owners. | |
 
 ## Workflow (no change to the live product)
 

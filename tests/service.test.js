@@ -22,43 +22,34 @@ test('the Service widget schedules with the Handoff scheduler, unchanged', () =>
     assert.equal(SCHED.exec(svc)[0], SCHED.exec(idx)[0], 'run node scripts/sync-service-scheduler.js');
 });
 
-test('service tasks: labour only, charged and no charge', () => {
-    assert.deepEqual(names(Object.assign({}, base, { materials: 'No' })), [
-        '[Service] Schedule Service with Customer', '[Service] Perform Service Work (crew of 2)', '[Service] Service Photos',
-        '[Service] Follow Up with Customer', '[Service] Send Final Invoice']);
-    assert.deepEqual(names(Object.assign({}, base, { materials: 'No', billing: 'No charge', crew: '1' })), [
-        '[Service] Schedule Service with Customer', '[Service] Perform Service Work (crew of 1)', '[Service] Service Photos',
-        '[Service] Follow Up with Customer']);
+test('service tasks: one owner; the work, and the final invoice on a charged service', () => {
+    assert.deepEqual(names(Object.assign({}, base, { materials: 'No' })), ['[Service] Perform Service Work (crew of 2)', '[Service] Send Final Invoice']);
+    assert.deepEqual(names(Object.assign({}, base, { materials: 'No', billing: 'No charge', crew: '1' })), ['[Service] Perform Service Work (crew of 1)']);
+    // Materials are recorded (description and record), not separate tasks: the owner arranges them.
+    assert.deepEqual(names(Object.assign({}, base, { materials: 'Yes', materialList: 'Oak treads x3', materialFrom: 'Wood shop', billing: 'No charge' })),
+        ['[Service] Perform Service Work (crew of 2)']);
+    assert.deepEqual(plain(P.tasks(Object.assign({}, base, { billing: 'Charge' })).map(t => t.role)), ['SERVICE', 'INVOICE']);
     // Perform Service Work takes the estimated hours, to the quarter hour.
     const perform = P.tasks(Object.assign({}, base, { hours: '2.6' })).find(t => t.name === 'Perform Service Work');
     assert.equal(perform.unit, 'hrs'); assert.equal(perform.amount, 2.5); assert.equal(perform.site, true); assert.equal(perform.esa, true);
 });
 
-test('service tasks: wood shop, metal shop and supplier materials', () => {
-    const wood = names(Object.assign({}, base, { materials: 'Yes', materialList: 'Oak treads x3\nStain', materialFrom: 'Wood shop' }));
-    assert.deepEqual(wood.slice(0, 4), ['[Service] Schedule Service with Customer', '[Service] Order Materials (Oak treads x3, Stain)',
-        '[Service] Manufacture Materials (Wood shop)', '[Service] Perform Service Work (crew of 2)']);
-    const metal = names(Object.assign({}, base, { materials: 'Yes', materialList: '42" post', materialFrom: 'Metal shop' }));
-    assert.ok(metal.indexOf('[Service] Manufacture Materials (Metal shop)') !== -1);
-    assert.ok(metal.indexOf('[Service] Order Materials (42 post)') !== -1);          // no quote in a task name
-    const sup = names(Object.assign({}, base, { materials: 'Yes', materialList: 'Glass panel', materialFrom: 'Supplier' }));
-    assert.ok(sup.indexOf('[Service] Order Materials (Glass panel)') !== -1);
-    assert.equal(sup.some(n => /Manufacture/.test(n)), false);
-    // Owners by role: materials go to the shop that makes them (picked on screen).
-    assert.deepEqual(plain(P.tasks(Object.assign({}, base, { materials: 'Yes', materialList: 'x', materialFrom: 'Metal shop' })).map(t => t.role)),
-        ['SCHEDULE', 'MATERIALS', 'MATERIALS', 'SERVICE', 'SERVICE', 'SCHEDULE', 'INVOICE']);
-    // A long list is cut to one line.
-    const long = P.tasks(Object.assign({}, base, { materials: 'Yes', materialList: 'x'.repeat(300), materialFrom: 'Supplier' }))[1];
-    assert.ok(P.taskName(long).length < 130);
+test('the service owner by product: Tom stairs, Jeffery metal, Joel other railings', () => {
+    assert.deepEqual(plain(P.ownerTerms(['Stairs'])), ['thomas', 'tom']);
+    assert.deepEqual(plain(P.ownerTerms(['Metal railing'])), ['jeffery', 'jeffrey']);
+    ['Wood railing', 'Glass railing', 'Wall rail', 'Other'].forEach(p => assert.deepEqual(plain(P.ownerTerms([p])), ['joel'], p));
+    assert.deepEqual(plain(P.ownerTerms(['Wood railing', 'Glass railing'])), ['joel']);
+    assert.deepEqual(plain(P.ownerTerms(['Stairs', 'Metal railing'])), ['joel']);     // mixed: Joel, changeable on screen
+    assert.deepEqual(plain(P.ownerTerms([])), ['joel']);
+    // The project and its milestone belong to the service owner; no Schedule or Materials owner remains.
+    assert.ok(/const owner = ownerOf\('SERVICE'\);/.test(svc));
+    assert.ok(!/ownSchedule|ownMaterials/.test(svc));
 });
 
 test('every service task carries its scheduler category; the shared scheduler is unchanged', () => {
     const cats = {};
-    P.tasks(Object.assign({}, base, { materials: 'Yes', materialList: 'x', materialFrom: 'Wood shop', billing: 'Charge' })).forEach(t => { cats[t.name] = t.cat; });
-    assert.deepEqual(plain(cats), {
-        'Schedule Service with Customer': 'scheduling', 'Order Materials': 'ordering', 'Manufacture Materials': 'production',
-        'Perform Service Work': 'fixed', 'Service Photos': 'checks', 'Follow Up with Customer': 'closeout', 'Send Final Invoice': 'closeout' });
-    // Where the scheduler's own rules name a category, they agree (Perform Service Work is set here only).
+    P.tasks(Object.assign({}, base, { billing: 'Charge' })).forEach(t => { cats[t.name] = t.cat; });
+    assert.deepEqual(plain(cats), { 'Perform Service Work': 'fixed', 'Send Final Invoice': 'closeout' });
     Object.keys(cats).forEach(n => { const c = S.categoryOf('[Service] ' + n); if (c !== 'other') assert.equal(c, cats[n], n); });
     assert.ok(Object.keys(cats).every(n => S.config.categories[cats[n]]), 'known categories');
     assert.ok(/cat: r\.cat \|\| S\.categoryOf\(r\.name\)/.test(svc));
