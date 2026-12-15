@@ -80,6 +80,12 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   check(cd[0] === 'Sam, Brookfield site super, 403-555-0100' && !cd[1], 'a typed caller is kept when the answer changes, note hidden');
   await type(page, 'causeNotes', 'Drywaller dented two spindles');
   await type(page, 'billingNotes', 'PO 4471');
+  // Estimate: a charged service lists the Deal's Books estimates to link one
+  await sleep(300);
+  const est = await page.evaluate(() => ({ shown: !document.getElementById('estBox').classList.contains('hidden'),
+    opts: Array.from(document.querySelectorAll('#estList .choice')).map(l => l.textContent.trim()), href: document.getElementById('estNew').href }));
+  check(est.shown && est.opts.length === 2 && /EST-003518 · Fri, Dec 11 · \$7,261\.44 · Draft/.test(est.opts[1]) && /quotes\/new\?customer_id=2729689000031255201/.test(est.href), 'estimates listed for a charged service: ' + est.opts.join(' | '));
+  await page.evaluate(() => document.querySelector('#estList input[value="2729689000031323018"]').click()); await sleep(100);
 
   // What needs service: materials show once a part is picked; the owner follows the parts
   const pick = (name, mat) => page.evaluate((name, mat) => { const row = document.querySelector('.part[data-part="' + name + '"]');
@@ -195,6 +201,8 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   check(rec.Caller_Details === 'Sam, Brookfield site super, 403-555-0100' && rec.Cause_Details === 'Drywaller dented two spindles' && rec.Billing_Notes === 'PO 4471'
     && rec.Product_Details === 'Spindles (metal)\nTreads, risers or stringers\nOther: Newel cap' && JSON.stringify(rec.Product) === '["Wood railing","Stairs","Other"]' && rec.Other_Details === 'Area: Loft landing' && rec.Preferred_Date === '2026-12-30' && rec.Estimated_Hours === 4, 'Service Request record: every note and detail field');
   check(/Project created/.test(res.msg) && res.off && /Created/.test(res.btn), 'Created shown, button locked');
+  check(rec.Estimate_Number === 'EST-003518' && rec.Estimate_Total === 7261.44 && /quotes\/2729689000031323018$/.test(rec.Estimate_Link || '')
+    && /Estimate: EST-003518, \$7,261\.44 \(Draft\)/.test(p.project_description || ''), 'estimate linked on the record and in the description');
   const att = await page.evaluate(() => window.__ATTACH || []);
   check(att.length === 2 && att[0].Entity === 'Service_Requests' && att[0].RecordID === rec.id && att[1].Entity === 'Deals' && att[1].RecordID === '9001'
     && att.every(a => a.Name === 'SERVICE - Madison Vercammen - STAIR & RAIL - 12 Test St SW.pdf' && a.type === 'application/pdf' && a.size > 20000), 'service sheet PDF attached to the Service Request and the Deal: ' + JSON.stringify(att));

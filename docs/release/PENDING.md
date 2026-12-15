@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 106 | 2026-12-15 | Service form: link the Books estimate; Escape closes (widget + function + CRM fields) | New | Jeff: a charged service links to its estimate. Picking Charge lists the Deal's Zoho Books estimates (number, date, total, status) to pick one, with New estimate in Zoho Books (opens on the Deal's customer) and Refresh the list. The pick goes to new Service Request fields Estimate Number, Estimate Link and Estimate Total (created by API), the project description and Status post ("Estimate: EST-003518, $7,261.44 (Draft)" plus the link) and the PDF sheet. New standalone function service_deal_estimates (saved and run in Zoho Dec 15) reads Books with Jeff's Self Client Books refresh token (ZohoBooks.fullaccess.all); the repo copy keeps placeholders. Escape now closes the pop-up (after saving the draft); an open calendar or question closes first. | |
 
 ## Workflow (no change to the live product)
 

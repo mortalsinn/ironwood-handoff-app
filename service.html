@@ -146,6 +146,7 @@
         .pt-len { font-size: 12px; color: var(--c-text-2); white-space: nowrap; }
         .pt-when { grid-column: 1 / -1; font-size: 12px; color: var(--c-text-3); }
         .nowrap { white-space: nowrap; }
+        .est-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; font-size: 12px; }
         .field-note { margin: 5px 0 0; font-size: 12px; color: var(--c-text-3); }
         .field-err { margin: 6px 0 0; font-size: 12px; color: var(--c-bad); }
         .num[aria-invalid="true"] { border-color: var(--c-bad); }
@@ -290,6 +291,13 @@
                 <div class="q">
                     <p class="q-title">Billing <span class="q-req">Required</span></p>
                     <div class="choices" data-choices="billing" data-values="Charge|No charge"></div>
+                    <div id="estBox" class="hidden">
+                        <p class="q-sub">Estimate</p>
+                        <div id="estList" class="choices est-list" role="radiogroup" aria-label="Estimate"></div>
+                        <p class="est-actions"><a id="estNew" class="ftr-link" href="https://books.zoho.com/app/752973616#/quotes/new" target="_blank" rel="noopener">New estimate in Zoho Books</a>
+                            <button type="button" id="estRefresh" class="ftr-link">Refresh the list</button></p>
+                        <p id="estMsg" class="field-note"></p>
+                    </div>
                 </div>
 
                 <h2 class="sec-h">Materials and labour</h2>
@@ -1150,7 +1158,8 @@
                                      line('Originally installed', f.origInstallLabel)]);
                 sec('Service', [line('Type', o('type', f.type)), block('What needs doing', f.work), line('Likely cause', n('cause', f.cause)),
                                 line('Preferred date', f.dateLabel)]);
-                sec('Billing', [t(f.billing), t((f.notes || {}).billing)]);
+                const est = f.billing === 'Charge' ? f.estimate : null;
+                sec('Billing', [t(f.billing), t((f.notes || {}).billing), est ? 'Estimate: ' + ServicePlan.estLine(est) : '', est ? ServicePlan.estUrl(est.id) : '']);
                 sec('Materials', f.materials === 'Yes'
                     ? ['From the ' + (f.materialFrom === 'Supplier' ? 'supplier' : t(f.materialFrom).toLowerCase()), t(f.materialList)]
                     : ['None (labour only)']);
@@ -1181,6 +1190,10 @@
                 if (parseFloat(f.hours) > 0) r.Estimated_Hours = parseFloat(f.hours);
                 put('Shop_Instructions', f.specs); put('Preferred_Date', ctx.dateIso);
                 put('Other_Details', ServicePlan.otherDetails(f));
+                if (f.billing === 'Charge' && f.estimate) {
+                    put('Estimate_Number', f.estimate.number); put('Estimate_Link', ServicePlan.estUrl(f.estimate.id));
+                    if (Number(f.estimate.total) >= 0) r.Estimate_Total = Number(f.estimate.total);
+                }
                 Object.keys(ServicePlan.NOTES).forEach(k => { if (f[k]) put(ServicePlan.NOTES[k], (f.notes || {})[k]); });
                 put('Product_Details', (f.parts || []).map(p => ServicePlan.partLine(f, p)).join('\n'));
                 return r;
@@ -1298,6 +1311,11 @@
                 }
                 return { times: times, fit: fit };
             },
+            // A Zoho Books estimate (Ironwood's Books organization 752973616).
+            estUrl: (id) => 'https://books.zoho.com/app/752973616#/quotes/' + id,
+            money: (n) => '$' + Number(n || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            estStatus: (st) => { const t = String(st || '').replace(/_/g, ' ').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; },
+            estLine: (e) => e ? e.number + ', ' + ServicePlan.money(e.total) + (e.status ? ' (' + ServicePlan.estStatus(e.status) + ')' : '') : '',
             // "Other" answers carry what was typed: "Other (Loft landing)". The keys are the choice groups.
             OTHER: { area: 'Other', type: 'Other' },
             OTHER_LABELS: { area: 'Area', type: 'Service type' },
@@ -1375,6 +1393,38 @@
         wrap.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) close(b.dataset.a === 'yes'); else if (e.target === wrap) close(false); });
         wrap.querySelector('[data-a="no"]').focus();
     });
+    // The Deal's Zoho Books estimates (for a charged service), from service_deal_estimates.
+    let estimates = [], estLoaded = false, estPending = '';
+    const renderEstimates = () => {
+        const keep = val('estimate') || estPending;
+        $('estList').innerHTML = '<label class="choice"><input type="radio" name="estimate" value="">No estimate</label>'
+            + estimates.map(x => '<label class="choice"><input type="radio" name="estimate" value="' + esc(x.id) + '">'
+                + esc(x.number + ' · ' + (x.date ? S.fmt.day(S.dayOfIso(x.date) * 1440) : '') + ' · ' + ServicePlan.money(x.total) + (x.status ? ' · ' + ServicePlan.estStatus(x.status) : '')) + '</label>').join('');
+        const pick = $('estList').querySelector('input[value="' + (estimates.some(x => x.id === keep) ? keep : '') + '"]');
+        if (pick) pick.checked = true;
+        estPending = '';
+        const cust = (estimates.find(x => x.customer_id) || {}).customer_id;
+        $('estNew').href = 'https://books.zoho.com/app/752973616#/quotes/new' + (cust ? '?customer_id=' + encodeURIComponent(cust) : '');
+    };
+    const loadEstimates = async () => {
+        if (!dealId || typeof ZOHO === 'undefined') return;
+        $('estMsg').textContent = "Loading the Deal's estimates.";
+        try {
+            const res = await ZOHO.CRM.FUNCTIONS.execute('service_deal_estimates', { arguments: JSON.stringify({ dealId: dealId }) });
+            const out = res && res.details && typeof res.details.output === 'string' ? res.details.output : '';
+            if (!out || /^Error/.test(out)) throw new Error(out || 'no answer');
+            estimates = JSON.parse(out).filter(x => x && x.id).map(x => ({ id: String(x.id), number: x.number, date: x.date, total: x.total, status: x.status, customer_id: x.customer_id ? String(x.customer_id) : '' }));
+            $('estMsg').textContent = estimates.length ? '' : 'This Deal has no estimates yet.';
+        } catch (e) {
+            console.warn('[service] estimates', e);
+            estimates = [];
+            $('estMsg').textContent = 'Zoho Books estimates could not be read. Refresh the list to try again.';
+        }
+        estLoaded = true;
+        renderEstimates();
+        refresh();
+    };
+    $('estRefresh').addEventListener('click', loadEstimates);
     let doneLock = null;                  // after a create: { snap, name } until an answer changes
     let projectsFailed = false;           // the Deal's projects could not be read
     let booted = false;                   // Zoho has said which Deal this is (or that there is none)
@@ -1573,7 +1623,7 @@
         railType: val('railType'), parts: partsPicked(), partOther: $('partOther').value,
         origInstallLabel: dayLabel(dates.origInstall.get()),
         type: val('type') || 'Other', work: $('work').value, cause: val('cause'),
-        billing: val('billing'), materials: val('materials') || 'No', materialList: $('materialList').value, materialFrom: val('materialFrom'),
+        billing: val('billing'), estimate: estimates.find(x => x.id === val('estimate')) || null, materials: val('materials') || 'No', materialList: $('materialList').value, materialFrom: val('materialFrom'),
         crew: $('crew').value, hours: $('hours').value, specs: $('specs').value,
         date: dates.svcDate.get(), dateLabel: dayLabel(dates.svcDate.get()),
         other: otherTexts(),
@@ -1624,15 +1674,29 @@
     const saveDraft = () => {
         if (!draftReady || !draftDirty || !dealId || doneLock) return;
         clearTimeout(draftTimer);
-        draftTimer = setTimeout(() => {
+        draftTimer = setTimeout(writeDraft, 300);
+    };
+    const writeDraft = () => {
+        clearTimeout(draftTimer);
+        if (!draftReady || !draftDirty || !dealId || doneLock) return;
+        {
             const d = { at: Date.now(), values: {}, checked: [], dates: {}, touched: Array.from(touched), callerAuto: callerAuto };
             document.querySelectorAll('#svcForm input[type="text"], #svcForm input[type="tel"], #svcForm input[type="number"], #svcForm textarea, #svcForm select')
                 .forEach(el => { if (el.id) d.values[el.id] = el.value; });
             document.querySelectorAll('#svcForm input[type="radio"]:checked, #svcForm input[type="checkbox"]:checked').forEach(el => d.checked.push([el.name, el.value]));
             DATE_IDS.forEach(id => { d.dates[id] = dates[id].get(); });
             try { localStorage.setItem(draftKey(), JSON.stringify(d)); } catch (e) {}
-        }, 300);
+        }
     };
+    // Escape closes the pop-up (Jeff, Dec 15 2026), after the draft is saved. An open calendar,
+    // question box or info tip closes first. Caught before the page's own Escape handling.
+    window.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        if (document.querySelector('.pref-cal:not(.hidden), .cfm-wrap') || (document.activeElement && document.activeElement.closest && document.activeElement.closest('.info'))) return;
+        if (busy || typeof ZOHO === 'undefined' || !ZOHO.CRM || !ZOHO.CRM.UI || !ZOHO.CRM.UI.Popup) return;
+        writeDraft();
+        try { ZOHO.CRM.UI.Popup.close(); } catch (err) { console.warn('[service] close', err); }
+    }, true);
     const clearDraft = () => { clearTimeout(draftTimer); try { localStorage.removeItem(draftKey()); } catch (e) {} };
     // Put a saved draft back (kept 30 days). Returns when it was saved, or 0.
     const restoreDraft = () => {
@@ -1649,10 +1713,14 @@
         DATE_IDS.forEach(id => { if (d.dates && d.dates[id] != null) dates[id].set(d.dates[id], true); });
         (d.touched || []).forEach(t => touched.add(t));
         callerAuto = d.callerAuto || '';
+        const est = (d.checked || []).find(([n]) => n === 'estimate'); if (est) estPending = String(est[1] || '');
         return d.at;
     };
     const refresh = () => {
         $('matBox').classList.toggle('hidden', val('materials') !== 'Yes');
+        const charged = val('billing') === 'Charge';
+        $('estBox').classList.toggle('hidden', !charged);
+        if (charged && !estLoaded && dealId && draftReady) { estLoaded = true; loadEstimates(); }
         Object.keys(NOTES_UI).forEach(k => {
             const box = $(k + 'NotesBox');
             if (!box) return;
@@ -1894,7 +1962,7 @@
             + '<div class="ps-sec">Service</div><div class="ps-grid">'
             + opts('Service type', 'type', val('type'), true) + box('What needs doing', f.work, true) + opts('Likely cause', 'cause', f.cause, true) + field('Cause details', (f.notes || {}).cause, true) + field('Installed on', f.origInstallLabel) + '</div>'
             + '<div class="ps-sec">Billing, materials and labour</div><div class="ps-grid">'
-            + opts('Billing', 'billing', f.billing) + opts('Materials needed', 'materials', val('materials')) + field('Billing notes', (f.notes || {}).billing, true)
+            + opts('Billing', 'billing', f.billing) + opts('Materials needed', 'materials', val('materials')) + field('Billing notes', (f.notes || {}).billing, true) + field('Estimate', f.billing === 'Charge' && f.estimate ? ServicePlan.estLine(f.estimate) : '', true)
             + box('Materials list', f.materials === 'Yes' ? f.materialList : '') + opts('Source', 'materialFrom', f.materials === 'Yes' ? f.materialFrom : '', true)
             + field('Crew size', f.crew) + field('Estimated hours', f.hours) + box('Specs and shop instructions', f.specs) + '</div>'
             + '<div class="ps-sec">Schedule</div><div class="ps-grid">'
@@ -1912,6 +1980,7 @@
         dates.origInstall.set('', true); dates.svcDate.set('', true); dates.reported.set(todayIso(), true);
         touched.clear();
         clearDraft();
+        estPending = '';
         callerAuto = '';
         doneLock = null;
         delete $('ftrMsg').dataset.result;

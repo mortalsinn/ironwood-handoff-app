@@ -1,0 +1,49 @@
+string standalone.service_deal_estimates(String dealId)
+{
+	// service_deal_estimates (Dec 2026): the Deal's Zoho Books estimates, newest first, so a charged
+	// service can be linked to its estimate. Called by the Service form (ZOHO.CRM.FUNCTIONS.execute).
+	// Returns a JSON list: [{id, number, date, total, status, customer_id}], or "Error: ..." text.
+	// Books access: Jeff's Self Client (api-console.zoho.com), refresh token with ZohoBooks.fullaccess.all
+	// (Dec 15 2026). The three values below are pasted into Zoho only; this repo copy keeps placeholders
+	// (they live on the desktop in ~/.config/ironwood/zoho.env and zoho-books.env).
+	// Books organization 752973616 (Ironwood Stair & Rail Inc.). Estimates carry the Deal id in
+	// zcrm_potential_id (set by the Zoho Finance integration), which the list filters on.
+	out = List();
+	try
+	{
+		tok = invokeurl
+		[
+			url :"https://accounts.zoho.com/oauth/v2/token"
+			type :POST
+			parameters:{"grant_type":"refresh_token","client_id":"<ZOHO_CLIENT_ID>","client_secret":"<ZOHO_CLIENT_SECRET>","refresh_token":"<ZOHO_BOOKS_REFRESH_TOKEN>"}
+		];
+		accessToken = ifnull(tok.get("access_token"),"");
+		if(accessToken == "")
+		{
+			return "Error: Zoho Books sign-in failed: " + tok.toString();
+		}
+		resp = invokeurl
+		[
+			url :"https://www.zohoapis.com/books/v3/estimates?organization_id=752973616&zcrm_potential_id=" + dealId + "&per_page=50&sort_column=date&sort_order=D"
+			type :GET
+			headers:{"Authorization":"Zoho-oauthtoken " + accessToken}
+		];
+		if(resp.get("code") == null || resp.get("code").toString() != "0")
+		{
+			return "Error: " + ifnull(resp.get("message"),"Zoho Books did not answer.");
+		}
+		ests = resp.get("estimates");
+		if(ests != null)
+		{
+			for each  e in ests
+			{
+				out.add({"id":e.get("estimate_id"),"number":e.get("estimate_number"),"date":e.get("date"),"total":e.get("total"),"status":e.get("status"),"customer_id":e.get("customer_id")});
+			}
+		}
+	}
+	catch (err)
+	{
+		return "Error: " + err.toString();
+	}
+	return out.toString();
+}

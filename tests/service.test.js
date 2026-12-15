@@ -311,3 +311,17 @@ test('railing type: full metal is Jeffery, no railing is Tom, wood is Joel; save
     assert.deepEqual(plain(P.products(f)), ['Metal railing']);
     assert.ok(P.description(f).includes('Railing: Full metal railing\nParts: Spindles (metal)'));
 });
+
+test('estimates: read by service_deal_estimates, no secrets in the repo; Escape closes the pop-up', () => {
+    const fn = fs.readFileSync(path.join(root, 'deluge_service_estimates.dg'), 'utf8');
+    assert.ok(/string standalone\.service_deal_estimates\(String dealId\)/.test(fn));
+    assert.ok(/zcrm_potential_id=" \+ dealId/.test(fn));
+    assert.ok(/<ZOHO_CLIENT_SECRET>/.test(fn) && /<ZOHO_BOOKS_REFRESH_TOKEN>/.test(fn), 'placeholders only in the repo copy');
+    assert.ok(/FUNCTIONS\.execute\('service_deal_estimates'/.test(svc));
+    const f = Object.assign({}, base, { materials: 'No', billing: 'Charge', estimate: { id: '27', number: 'EST-1', total: 120.5, status: 'sent' } });
+    const r = P.record(f, { name: 'X' });
+    assert.equal(r.Estimate_Number, 'EST-1'); assert.equal(r.Estimate_Total, 120.5); assert.ok(/#\/quotes\/27$/.test(r.Estimate_Link));
+    assert.ok(P.description(f).includes('Estimate: EST-1, $120.50 (Sent)'));
+    assert.equal(P.record(Object.assign({}, f, { billing: 'No charge' }), { name: 'X' }).Estimate_Number, undefined);
+    assert.ok(/e\.key !== 'Escape'/.test(svc) && /ZOHO\.CRM\.UI\.Popup\.close\(\)/.test(svc));
+});

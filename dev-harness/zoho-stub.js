@@ -53,6 +53,9 @@
       CONFIG: { getCurrentUser: () => ok({ users: [{ full_name: 'Sam Sales' }] }) },
       FUNCTIONS: { execute: (name, req) => {
         log.push(['execute', name, req]);
+        // The Deal's Zoho Books estimates (service_deal_estimates): cfg.estimates, or one sample.
+        if (name === 'service_deal_estimates') return ok({ code: 'success', details: { output: JSON.stringify(cfg.estimates || [
+          { id: '2729689000031323018', number: 'EST-003518', date: '2026-12-11', total: 7261.44, status: 'draft', customer_id: '2729689000031255201' }]) } });
         if (name === 'create_handoff_tasks') { window.__LAST_PAYLOAD = JSON.parse(JSON.parse(req.arguments).payload);
           // What the function does with a service request id: the record gets the project id and link.
           const srid = window.__LAST_PAYLOAD.service_request_id;
@@ -60,7 +63,7 @@
             Project_Link: 'https://projects.zoho.com/portal/ironwoodstairs#zp/projects/1768463000099990001/tasks/custom-view/1768463000003199003/gantt?group_by=none' });
           return ok({ code: 'success', details: { output: 'Success: stub created 0 tasks' } }); }
         return ok({ code: 'success', details: { output: '' } }); } },
-      UI: { Resize: () => ok(), Popup: { close: () => ok(), closeReload: () => ok() }, Record: { open: (o) => { log.push(['open', o]); return ok(true); } } }
+      UI: { Resize: () => ok(), Popup: { close: () => { log.push(['popupClose']); return ok(); }, closeReload: () => ok() }, Record: { open: (o) => { log.push(['open', o]); return ok(true); } } }
     }
   };
 })();
