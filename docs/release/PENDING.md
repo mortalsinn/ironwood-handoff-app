@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 108 | 2026-12-15 | Service form: Escape hands focus back (widget) | Fix | Jeff: after closing, the Handoff to Production menu needed two clicks. Closing with Escape now gives the keyboard back to the Deal page before the pop-up closes (closing with Zoho's X is Zoho's own behaviour). | |
 
 ## Workflow (no change to the live product)
 

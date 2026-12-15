@@ -1696,6 +1696,8 @@
         if (document.querySelector('.pref-cal:not(.hidden), .cfm-wrap') || (document.activeElement && document.activeElement.closest && document.activeElement.closest('.info'))) return;
         if (busy || typeof ZOHO === 'undefined' || !ZOHO.CRM || !ZOHO.CRM.UI || !ZOHO.CRM.UI.Popup) return;
         writeDraft();
+        // Hand the keyboard back to the Deal page first, so its menu answers the next click.
+        try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); window.parent.focus(); } catch (err) {}
         try { ZOHO.CRM.UI.Popup.close(); } catch (err) { console.warn('[service] close', err); }
     }, true);
     const clearDraft = () => { clearTimeout(draftTimer); try { localStorage.removeItem(draftKey()); } catch (e) {} };
