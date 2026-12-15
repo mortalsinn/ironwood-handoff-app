@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 86 | 2026-12-15 | Service form "Other" answers (widget + CRM field) | Improvement | Jeff: every "Other" needs a place to type. Picking Other (Area, Product, Service type) or Other trade / Other trades (Reported by, Likely cause) opens a text box under it. The text shows in the project description and Status post ("Area: Other (Loft landing)") and in the new Service Requests field "Other Details" (created in CRM by API); the picklists keep their own values. | |
 | 85 | 2026-12-15 | Service form site address (widget) | Improvement | Jeff's test (Star Building Materials - STAIRS - Vantage Rise B08): Site address was blank when the Deal name had no street number. The form now takes the part of the Deal name after the scope ("Client - SCOPE - Site"), e.g. "Vantage Rise B08" or "Lot 68 and 69, Tamarack Rd, Claresholm", and leaves it blank for "SUPPLY ONLY" or "address TBC". On the last 200 Deals, blank addresses drop from 17 to 10 (those 10 have no address in the name). | |
 
 ## Workflow (no change to the live product)

@@ -1059,12 +1059,13 @@
                 const sec = (title, lines) => { const l = lines.filter(Boolean); if (l.length) sections.push([title].concat(l).join('\n')); };
                 const line = (label, v) => t(v) ? label + ': ' + t(v) : '';
                 const block = (label, v) => t(v) ? label + ':\n' + t(v) : '';
-                sec('Request', [line('Reported by', f.reportedBy), line('Date reported', f.reportedLabel), line('Urgency', f.urgency)]);
+                const o = (key, v) => ServicePlan.withOther(f, key, v);
+                sec('Request', [line('Reported by', o('reportedBy', f.reportedBy)), line('Date reported', f.reportedLabel), line('Urgency', f.urgency)]);
                 sec('Contact & Site', [line('Contact', [t(f.contactName), t(f.contactPhone)].filter(Boolean).join(', ')),
                                        line('Site', f.site), block('Access', f.access)]);
-                sec('What & Where', [line('Area', [t(f.area), t(f.location)].filter(Boolean).join(', ')),
-                                     line('Product', (f.product || []).join(', ')), line('Original install', f.origInstallLabel)]);
-                sec('Service', [line('Type', f.type), block('What needs doing', f.work), line('Likely cause', f.cause),
+                sec('What & Where', [line('Area', [t(o('area', f.area)), t(f.location)].filter(Boolean).join(', ')),
+                                     line('Product', (f.product || []).map(v => o('product', v)).join(', ')), line('Original install', f.origInstallLabel)]);
+                sec('Service', [line('Type', o('type', f.type)), block('What needs doing', f.work), line('Likely cause', o('cause', f.cause)),
                                 line('Preferred date', f.dateLabel)]);
                 sec('Billing', [t(f.billing)]);
                 sec('Materials', f.materials === 'Yes'
@@ -1095,10 +1096,22 @@
                 if (parseInt(f.crew, 10) >= 1) r.Crew_Size = parseInt(f.crew, 10);
                 if (parseFloat(f.hours) > 0) r.Estimated_Hours = parseFloat(f.hours);
                 put('Shop_Instructions', f.specs); put('Preferred_Date', ctx.dateIso);
+                put('Other_Details', ServicePlan.otherDetails(f));
                 return r;
             },
+            // "Other" answers carry what was typed: "Other (Loft landing)". The keys are the choice groups.
+            OTHER: { reportedBy: 'Other trade', area: 'Other', product: 'Other', type: 'Other', cause: 'Other trades' },
+            OTHER_LABELS: { reportedBy: 'Reported by', area: 'Area', product: 'Product', type: 'Service type', cause: 'Likely cause' },
+            withOther: (f, key, v) => {
+                const typed = String((f.other || {})[key] || '').trim();
+                return typed && v === ServicePlan.OTHER[key] ? v + ' (' + typed + ')' : v;
+            },
+            // The record's Other Details: one line per "Other" answer that has text.
+            otherDetails: (f) => Object.keys(ServicePlan.OTHER_LABELS)
+                .map(k => String((f.other || {})[k] || '').trim() ? ServicePlan.OTHER_LABELS[k] + ': ' + String(f.other[k]).trim() : '')
+                .filter(Boolean).join('\n'),
             // The short meta line of the "Service request" Status post.
-            requestMeta: (f) => [f.reportedBy ? 'Reported by ' + f.reportedBy : '', f.reportedLabel || '', f.urgency === 'Urgent' ? 'Urgent' : '']
+            requestMeta: (f) => [f.reportedBy ? 'Reported by ' + ServicePlan.withOther(f, 'reportedBy', f.reportedBy) : '', f.reportedLabel || '', f.urgency === 'Urgent' ? 'Urgent' : '']
                 .filter(Boolean).join(', '),
             // What is still needed before Create, in form order.
             missing: (f) => {
@@ -1152,6 +1165,14 @@
         const name = g.getAttribute('data-choices'), multi = g.hasAttribute('data-multi'), def = g.getAttribute('data-default');
         g.setAttribute('role', multi ? 'group' : 'radiogroup');
         if (GROUP_LABELS[name]) g.setAttribute('aria-label', GROUP_LABELS[name]);
+        const otherLabel = { reportedBy: 'Which trade', area: 'Other area', product: 'Other product', type: 'Other service type', cause: 'Which trade' }[name];
+        if (otherLabel && ServicePlan.OTHER[name]) {
+            const box = document.createElement('div');
+            box.className = 'other-box hidden';
+            box.id = name + 'OtherBox';
+            box.innerHTML = '<p class="q-sub"><label for="' + name + 'Other">' + otherLabel + '</label></p><input id="' + name + 'Other" class="txt" type="text" maxlength="120">';
+            g.insertAdjacentElement('afterend', box);
+        }
         g.innerHTML = g.getAttribute('data-values').split('|').map(v => '<label class="choice"><input type="' + (multi ? 'checkbox' : 'radio')
             + '" name="' + name + '" value="' + esc(v) + '"' + (v === def ? ' checked' : '') + '>' + esc(v) + '</label>').join('');
     });
@@ -1273,8 +1294,18 @@
         type: val('type') || 'Other', work: $('work').value, cause: val('cause'),
         billing: val('billing'), materials: val('materials') || 'No', materialList: $('materialList').value, materialFrom: val('materialFrom'),
         crew: $('crew').value, hours: $('hours').value, specs: $('specs').value,
-        date: dates.svcDate.get(), dateLabel: dayLabel(dates.svcDate.get())
+        date: dates.svcDate.get(), dateLabel: dayLabel(dates.svcDate.get()),
+        other: otherTexts()
     });
+    function otherTexts() {
+        const out = {};
+        Object.keys(ServicePlan.OTHER).forEach(k => {
+            const on = !!document.querySelector('input[name="' + k + '"][value="' + ServicePlan.OTHER[k] + '"]:checked');
+            const box = $(k + 'Other');
+            if (on && box && box.value.trim()) out[k] = box.value.trim();
+        });
+        return out;
+    }
 
     // ---- The schedule: the Handoff working-hours calendar ----
     const plan = (nowMs) => {
@@ -1309,6 +1340,14 @@
     const checkLock = () => { if (doneLock && stateKey() !== doneLock.snap) { doneLock = null; delete $('ftrMsg').dataset.result; } };
     const refresh = () => {
         $('matBox').classList.toggle('hidden', val('materials') !== 'Yes');
+        Object.keys(ServicePlan.OTHER).forEach(k => {
+            const box = $(k + 'OtherBox');
+            if (!box) return;
+            const on = !!document.querySelector('input[name="' + k + '"][value="' + ServicePlan.OTHER[k] + '"]:checked');
+            const was = !box.classList.contains('hidden');
+            box.classList.toggle('hidden', !on);
+            if (on && !was && booted) $(k + 'Other').focus();
+        });
         checkLock();
         const p = plan();
         $('planName').textContent = doneLock ? doneLock.name : (dealName ? ServicePlan.projectName(dealName, existingProjects || []) : '');

@@ -162,3 +162,21 @@ test('the Service widget puts its project in the Service group; a handoff sends 
     assert.ok(dg.indexOf('newProjectId = createResponse') < dg.indexOf('groupName = ifnull'));
     assert.ok(/msNote = msNote \+ docNote \+ groupNote;/.test(dg));
 });
+
+test('an "Other" answer carries what was typed: description, request line and Other Details', () => {
+    const f = { reportedBy: 'Other trade', area: 'Other', location: 'Upper hall', product: ['Stairs', 'Other'], type: 'Other', cause: 'Other trades',
+                work: 'Fix it', billing: 'Charge', materials: 'No', crew: '1', hours: '2', site: '1 Elm St',
+                other: { reportedBy: 'Painter', area: 'Loft landing', product: 'Newel cap', type: 'Touch-up', cause: 'Drywaller' } };
+    const d = P.description(f);
+    assert.ok(d.includes('Reported by: Other trade (Painter)'));
+    assert.ok(d.includes('Area: Other (Loft landing), Upper hall'));
+    assert.ok(d.includes('Product: Stairs, Other (Newel cap)'));
+    assert.ok(d.includes('Type: Other (Touch-up)'));
+    assert.ok(d.includes('Likely cause: Other trades (Drywaller)'));
+    assert.equal(P.requestMeta(f), 'Reported by Other trade (Painter)');
+    const r = P.record(f, { name: 'SERVICE - X' });
+    assert.equal(r.Other_Details, 'Reported by: Painter\nArea: Loft landing\nProduct: Newel cap\nService type: Touch-up\nLikely cause: Drywaller');
+    assert.equal(r.Area, 'Other');                       // the picklist keeps its own value
+    // Nothing typed: no Other Details, the description unchanged.
+    assert.equal(P.record(Object.assign({}, f, { other: {} }), { name: 'X' }).Other_Details, undefined);
+});
