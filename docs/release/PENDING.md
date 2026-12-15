@@ -7,7 +7,6 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
-| 95 | 2026-12-15 | Service form: required list as links (widget) | Improvement | Jeff: each name in the footer's "Required:" and "Check:" list is now a link that scrolls to its question, focuses it and briefly highlights it. | |
 
 ## Workflow (no change to the live product)
 
@@ -29,6 +28,7 @@ Checks, automation and tooling. They change nothing customers see.
 
 | Date live | # | Area | Type | Change | Commit | Release |
 |---|---|---|---|---|---|---|
+| 2026-12-15 | 95 | Service form: required list as links (widget) | Improvement | Jeff: each name in the footer's "Required:" and "Check:" list is now a link that scrolls to its question, focuses it and briefly highlights it. | 60d8cad | 60d8cad |
 | 2026-12-15 | 94 | Service form: schedule fix, notes, product details, Reset (widget + CRM fields) | Fix | Jeff's test: 4 h of work on Wed Dec 30 showed as 9 days. Perform Service Work now runs its own hours from the opening of the service date (a weekend or holiday: the working day before, said on screen); Order/Manufacture Materials runs from today to the day before; Follow Up and the invoice come after. A date in the past stops Create. Each product picked opens a details box (material, style, finish); Reported by, Likely cause and Billing open a notes box with an example for the answer picked. Saved to new Service Request fields Product Details, Caller Details, Cause Details and Billing Notes (created by API), the description and the Status post, and printed. New Reset button (asks first) clears the form and refills it from the Deal. Print still fits one letter page; the footer stacks on a phone. New harness dev-harness/service_full.js clicks through every function at the pop-up size. | b99ed25 | b99ed25 |
 | 2026-12-15 | 93 | Assignment email wording (function + widget) | Fix | Jeff: "You are up first" said nothing. The email to the first task's owner now says what was assigned. Service: subject "Service assigned to you: <project>", "A service project in Zoho Projects is assigned to you. Schedule the visit with the customer and complete the tasks on the project." Handoff: subject "First task assigned to you: <project>", "A new job has been handed off to production. The first task on the project is assigned to you." Both list Project, First task, Site and the date, with a link to the project. The Service form now sends the site address so it shows in the email. create_handoff_tasks saved in Zoho Dec 15. | 9d6a1ac | 9d6a1ac |
 | 2026-12-15 | 92 | Service Request Cancelled status (CRM field + function) | Improvement | Status now has Cancelled (added by API). The hourly sync_service_status leaves Cancelled and Done records alone, and marks a request Cancelled when its project was deleted (Projects answers 6404). Saved in Zoho and run once Dec 15 (0 checked, no errors); the schedule "Service Request Status Sync" is on, hourly. | 075f0f6 | 075f0f6 |
