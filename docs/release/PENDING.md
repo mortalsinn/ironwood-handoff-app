@@ -7,7 +7,6 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
-| 90 | 2026-12-15 | Service Request status and manual records (functions + CRM schedule) | Improvement | A Service Request's Status now follows its project: Scheduled when the project is made (create_handoff_tasks), then In progress and Done from the project's tasks (new function sync_service_status, run hourly by the CRM schedule "Service Request Status Sync"); forward only, never moved back. A Service Request added by hand on a Deal now gets the site address from the Deal name the way the form does (fill_service_from_deal). All three functions saved in Zoho Dec 15. | |
 
 ## Workflow (no change to the live product)
 
@@ -29,6 +28,7 @@ Checks, automation and tooling. They change nothing customers see.
 
 | Date live | # | Area | Type | Change | Commit | Release |
 |---|---|---|---|---|---|---|
+| 2026-12-15 | 90 | Service Request status and manual records (functions + CRM schedule) | Improvement | A Service Request's Status now follows its project: Scheduled when the project is made (create_handoff_tasks), then In progress and Done from the project's tasks (new function sync_service_status, run hourly by the CRM schedule "Service Request Status Sync"); forward only, never moved back. A Service Request added by hand on a Deal now gets the site address from the Deal name the way the form does (fill_service_from_deal). All three functions saved in Zoho Dec 15. | 1bb9b78 | 1bb9b78 |
 | 2026-12-15 | 89 | Service form: date required (widget) | Improvement | Jeff: a service cannot go forward without a date, and the person filling in the form decides it. Preferred service date is now required before Create; Perform Service Work ends on that day. | fae3dde | fae3dde |
 | 2026-12-15 | 88 | Service form: materials task and Print (widget) | Improvement | Spec 1.3 default tasks: when materials are needed the project starts with one Order/Manufacture Materials task (source and list in the name, 2 days) for the service owner, then Perform Service Work. New Print button: the request on one US letter page, answers filled in, every choice listed with a box and an Other line, so a blank sheet can also be filled by hand. | 6fdc77e | fae3dde |
 | 2026-12-15 | 87 | Service project: one owner (widget) | Improvement | Jeff: the service form records the service so it is not lost; one person owns it, schedules it with the customer and works out who fixes what. The project now has Perform Service Work, plus Send Final Invoice (Jeffery) when it is charged; Schedule Service with Customer, Order and Manufacture Materials, Service Photos and Follow Up with Customer are gone (materials stay in the description and the record). The service owner (and project owner) is set by product: Stairs Tom, Metal railing Jeffery, any other railing Joel; mixed products default to Joel and can be changed under Owners. | 843d758 | fae3dde |
