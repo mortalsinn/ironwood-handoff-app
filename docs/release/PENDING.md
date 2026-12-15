@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 114 | 2026-12-15 | Service: accounting emails (widget + functions + CRM field) | New | Jeff: accounting must never miss a charged service call. Two emails to accounting@ironwoodstairs.com. (1) At Create, charged services only, once per new project: "Charged service created: <project>" with the Deal, site, service date, service type, what needs doing, the linked estimate (Books link), billing notes, service owner, invoice owner, the project link and the PDF sheet attached. (2) When the "Perform Service Work" task is closed: "Ready to invoice: <project>" from the hourly status sync, with the same facts, links to the project, the estimate and the Service Request, and the PDF attached; the new Service Requests field Invoice Notice Sent records when it went, so it goes once. | (this commit) |
 
 ## Workflow (no change to the live product)
 

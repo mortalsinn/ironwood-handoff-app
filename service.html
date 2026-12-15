@@ -1384,6 +1384,27 @@
             },
             // A Zoho Books estimate (Ironwood's Books organization 752973616).
             estUrl: (id) => 'https://books.zoho.com/app/752973616#/quotes/' + id,
+            // The heads-up to accounting@ironwoodstairs.com for a charged service (Jeff, Dec 15 2026).
+            // create_handoff_tasks sends it once, on a new project, and puts the project link in place
+            // of __PROJECT_LINK__. The Ready to invoice email follows from sync_service_status.
+            accountingEmail: (f, c) => {
+                const e = (x) => String(x == null ? '' : x).trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                const row = (k, v) => v ? '<tr><td style="padding:5px 16px 5px 0;color:#555;vertical-align:top;white-space:nowrap">' + k + '</td><td style="padding:5px 0;vertical-align:top">' + v + '</td></tr>' : '';
+                const est = f.estimate;
+                return {
+                    subject: 'Charged service created: ' + c.name,
+                    html: '<p>A charged service project was created in Zoho Projects. A Ready to invoice email follows when the service work is marked done.</p>'
+                        + '<table style="border-collapse:collapse;font-size:14px">'
+                        + row('Project', e(c.name)) + row('Deal', e(c.dealName)) + row('Site', e(f.site))
+                        + row('Service date', e(f.dateLabel)) + row('Service type', e(f.type))
+                        + row('What needs doing', e(f.work).replace(/\n/g, '<br>'))
+                        + row('Estimate', est ? '<a href="' + ServicePlan.estUrl(est.id) + '">' + e(ServicePlan.estLine(est)) + '</a>' : 'None linked')
+                        + row('Billing notes', e((f.notes || {}).billing).replace(/\n/g, '<br>'))
+                        + row('Service owner', e(c.owner)) + row('Invoice', e(c.invoice))
+                        + '</table>'
+                        + '<p><a href="__PROJECT_LINK__">Open the project in Zoho Projects</a></p>'
+                };
+            },
             money: (n) => '$' + Number(n || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
             estStatus: (st) => { const t = String(st || '').replace(/_/g, ' ').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; },
             estLine: (e) => e ? e.number + ', ' + ServicePlan.money(e.total) + (e.status ? ' (' + ServicePlan.estStatus(e.status) + ')' : '') : '',
@@ -2298,6 +2319,11 @@
         if (recId && !noProject) {
             payload.service_request_id = recId;
             payload.sheet_file = fname;
+            const fNow = readForm();
+            if (fNow.billing === 'Charge') {
+                const uName = (r) => { const u = ownerOf(r); return u ? u.name : ''; };
+                payload.accounting_email = ServicePlan.accountingEmail(fNow, { name: payload.project_name, dealName: dealName, owner: uName('SERVICE'), invoice: uName('INVOICE') });
+            }
             msg.textContent = 'Creating ' + payload.project_name + ' in Zoho Projects.';
             await Progress.step('project');
             let res = null, out = '', lost = false;

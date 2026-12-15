@@ -2287,6 +2287,48 @@ if(srId != "" && newProjectId != "")
 		docNote = docNote + " Service request: FAILED " + eSr.toString();
 	}
 }
+// =====================================
+// ACCOUNTING HEADS-UP (charged service, Dec 2026)
+// The Service form sends accounting_email {subject, html} only for a charged service. Sent once,
+// on a new project, to accounting@ironwoodstairs.com with the service sheet PDF; __PROJECT_LINK__
+// becomes the project link. The Ready to invoice email follows from sync_service_status.
+// =====================================
+acctMail = payloadData.get("accounting_email");
+if(acctMail != null && isReusedProject == "no" && newProjectId != "")
+{
+	try
+	{
+		acctSubject = ifnull(acctMail.get("subject"),"Charged service created: " + projectName);
+		acctBody = ifnull(acctMail.get("html"),"").replaceAll("__PROJECT_LINK__","https://projects.zoho.com/portal/" + portalId + "#zp/projects/" + newProjectId + "/tasks/custom-view/1768463000003199003/gantt?group_by=none");
+		if(sheetHeld)
+		{
+			acctBody = acctBody + "<p style=\"color:#555;font-size:12px\">The service sheet PDF is attached.</p>";
+			sendmail
+			[
+				from :zoho.loginuserid
+				to :"accounting@ironwoodstairs.com"
+				subject :acctSubject
+				message :acctBody
+				Attachments :file:sheetFile
+			]
+		}
+		else
+		{
+			sendmail
+			[
+				from :zoho.loginuserid
+				to :"accounting@ironwoodstairs.com"
+				subject :acctSubject
+				message :acctBody
+			]
+		}
+		docNote = docNote + " Accounting: notified.";
+	}
+	catch (eAc)
+	{
+		docNote = docNote + " Accounting: FAILED " + eAc.toString();
+	}
+}
 msNote = msNote + docNote + groupNote;
 standalone.set_handoff_progress(dealId,"8",progTotal.toString(),progTotal.toString(),"");
 // =====================================

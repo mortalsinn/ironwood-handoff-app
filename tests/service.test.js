@@ -336,3 +336,31 @@ test('the service sheet PDF is uploaded last, after CRM Notes.txt, so the projec
     assert.ok(dg.indexOf('notesFile = notesText.toFile("CRM Notes.txt");') < dg.indexOf('if(sheetHeld)'));
     assert.ok(/"content":sheetFile,/.test(dg) && /sheetFileName\.replaceAll\("\\\+","%2B"\)/.test(dg));
 });
+
+test('accounting: a heads-up at Create for a charged service, Ready to invoice when the work is done', () => {
+    const f = { site: '724 Somerset Dr SW', dateLabel: 'Wed, Dec 30, 2026', type: 'Repair', work: 'Two spindles dented.\nStain to match.',
+        estimate: { id: '2729689000031323018', number: 'EST-003518', total: 7261.44, status: 'draft' }, notes: { billing: 'PO 4471 & <rush>' } };
+    const m = P.accountingEmail(f, { name: 'SERVICE - Laura Epp - Rail', dealName: 'Laura Epp - Rail', owner: 'Joel Brandt', invoice: 'Jeffery Chan' });
+    assert.equal(m.subject, 'Charged service created: SERVICE - Laura Epp - Rail');
+    assert.ok(/Two spindles dented\.<br>Stain to match\./.test(m.html));
+    assert.ok(/PO 4471 &amp; &lt;rush&gt;/.test(m.html));                                   // escaped
+    assert.ok(/<a href="https:\/\/books\.zoho\.com\/app\/752973616#\/quotes\/2729689000031323018">EST-003518, \$7,261\.44 \(Draft\)<\/a>/.test(m.html));
+    assert.ok(/href="__PROJECT_LINK__"/.test(m.html) && /Jeffery Chan/.test(m.html) && /Joel Brandt/.test(m.html));
+    assert.ok(/None linked/.test(P.accountingEmail(Object.assign({}, f, { estimate: null }), { name: 'X' }).html));
+    assert.equal(/<td[^>]*>Billing notes<\/td>/.test(P.accountingEmail(Object.assign({}, f, { notes: {} }), { name: 'X' }).html), false);   // empty rows left out
+    // The widget sends it only for a charged service; the function sends it once, on a new project.
+    assert.ok(/if \(fNow\.billing === 'Charge'\) \{[\s\S]*?payload\.accounting_email = ServicePlan\.accountingEmail\(/.test(svc));
+    assert.ok(/acctMail = payloadData\.get\("accounting_email"\);\s*if\(acctMail != null && isReusedProject == "no" && newProjectId != ""\)/.test(dg));
+    assert.ok(/to :"accounting@ironwoodstairs\.com"/.test(dg) && /Attachments :file:sheetFile/.test(dg) && /replaceAll\("__PROJECT_LINK__",/.test(dg));
+    // Ready to invoice: charged, the work task closed, not sent before; the time is recorded so it goes once.
+    const sync = fs.readFileSync(path.join(__dirname, '..', 'deluge_sync_service_status.dg'), 'utf8');
+    assert.ok(/if\(ifnull\(t\.get\("name"\),""\)\.contains\("Perform Service Work"\)\)\s*\{\s*workDone = true;/.test(sync));
+    assert.ok(/if\(workDone && ifnull\(rec\.get\("Billing"\),""\) == "Charge" && ifnull\(rec\.get\("Invoice_Notice_Sent"\),""\) == ""\)/.test(sync));
+    assert.ok(/nSubject = "Ready to invoice: " \+ nName;/.test(sync) && /to :"accounting@ironwoodstairs\.com"/.test(sync));
+    assert.ok(/\{"Invoice_Notice_Sent":zoho\.currenttime\.toString\("yyyy-MM-dd'T'HH:mm:ss"\) \+ "-06:00"\}/.test(sync));
+    assert.ok(sync.indexOf('Invoice_Notice_Sent":zoho') < sync.indexOf('newStatus = "Scheduled";'));     // before the status moves to Done
+    // Nothing between a sendmail bracket and its parameters (Deluge rejects a comment there).
+    [dg, sync].forEach(code => { for (const mm of code.matchAll(/sendmail\s*\[([\s\S]*?)\]/g)) assert.equal(/\/\//.test(mm[1]), false); });
+    // No null assignments and no doubled regex backslashes in the sync.
+    assert.equal(/= null;/.test(sync), false);
+});

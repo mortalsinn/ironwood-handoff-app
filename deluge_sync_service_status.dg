@@ -7,12 +7,17 @@ void schedule.sync_service_status()
 	//   Cancelled    the project was deleted (Projects answers 6404, not found)
 	// Forward only: Requested, Scheduled, In progress, Done. A status someone set by hand is never
 	// moved back; Done and Cancelled records are left alone. Run by a CRM Schedule every hour.
-	// Connections: zoho_projects_connection (the same one create_handoff_tasks uses).
+	// Ready to invoice (Dec 2026): on a charged request, once the "Perform Service Work" task is closed,
+	// one email to accounting@ironwoodstairs.com with the job, the estimate, the links and the service
+	// sheet PDF; Invoice Notice Sent records when, so it goes once.
+	// Connections: zoho_projects_connection (the same one create_handoff_tasks uses); zcrm for the PDF.
 	portalId = "ironwoodstairs";
+	NL = zoho.encryption.urlDecode("%0A");
 	rank = {"Requested":0,"Scheduled":1,"In progress":2,"Done":3};
 	checked = 0;
 	moved = 0;
 	failed = 0;
+	noticed = 0;
 	for each  pageNo in {1,2,3,4,5}
 	{
 		recs = zoho.crm.getRecords("Service_Requests",pageNo,200);
@@ -49,6 +54,7 @@ void schedule.sync_service_status()
 							total = 0;
 							closed = 0;
 							started = 0;
+							workDone = false;
 							for each  t in tasks
 							{
 								total = total + 1;
@@ -64,10 +70,117 @@ void schedule.sync_service_status()
 								if(stType == "closed")
 								{
 									closed = closed + 1;
+									if(ifnull(t.get("name"),"").contains("Perform Service Work"))
+									{
+										workDone = true;
+									}
 								}
 								else if(stName != "Open" || pct.toLong() > 0)
 								{
 									started = started + 1;
+								}
+							}
+							if(workDone && ifnull(rec.get("Billing"),"") == "Charge" && ifnull(rec.get("Invoice_Notice_Sent"),"") == "")
+							{
+								try
+								{
+									nName = ifnull(rec.get("Name"),"");
+									dealName = "";
+									if(rec.get("Deal") != null)
+									{
+										dealName = ifnull(rec.get("Deal").get("name"),"");
+									}
+									rows = List();
+									rows.add({"k":"Project","v":nName});
+									rows.add({"k":"Deal","v":dealName});
+									rows.add({"k":"Site","v":ifnull(rec.get("Site_Address"),"")});
+									rows.add({"k":"Service type","v":ifnull(rec.get("Service_Type"),"")});
+									rows.add({"k":"What needs doing","v":ifnull(rec.get("What_Needs_Doing"),"")});
+									estText = ifnull(rec.get("Estimate_Number"),"");
+									if(estText != "" && rec.get("Estimate_Total") != null)
+									{
+										estText = estText + ", $" + rec.get("Estimate_Total").toDecimal().round(2);
+									}
+									rows.add({"k":"Estimate","v":if(estText == "","None linked",estText)});
+									rows.add({"k":"Billing notes","v":ifnull(rec.get("Billing_Notes"),"")});
+									nSubject = "Ready to invoice: " + nName;
+									body = "<p>The service work is marked done in Zoho Projects. The job is ready to invoice.</p><table style=\"border-collapse:collapse;font-size:14px\">";
+									for each  r in rows
+									{
+										v = r.get("v").toString().trim();
+										if(v != "")
+										{
+											v = v.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll(NL,"<br>");
+											body = body + "<tr><td style=\"padding:5px 16px 5px 0;color:#555;vertical-align:top;white-space:nowrap\">" + r.get("k") + "</td><td style=\"padding:5px 0;vertical-align:top\">" + v + "</td></tr>";
+										}
+									}
+									body = body + "</table><p>";
+									if(ifnull(rec.get("Project_Link"),"") != "")
+									{
+										body = body + "<a href=\"" + rec.get("Project_Link") + "\">Open the project in Zoho Projects</a><br>";
+									}
+									if(ifnull(rec.get("Estimate_Link"),"") != "")
+									{
+										body = body + "<a href=\"" + rec.get("Estimate_Link") + "\">Open the estimate in Zoho Books</a><br>";
+									}
+									body = body + "<a href=\"https://crm.zoho.com/crm/org743362624/tab/CustomModule8/" + rec.get("id") + "\">Open the service request in Zoho CRM</a></p>";
+									// The service sheet PDF from the record, when it can be read.
+									pdfOk = false;
+									try
+									{
+										atts = zoho.crm.getRelatedRecords("Attachments","Service_Requests",rec.get("id").toLong());
+										if(atts != null)
+										{
+											for each  a in atts
+											{
+												if(!pdfOk && ifnull(a.get("File_Name"),"").endsWith(".pdf"))
+												{
+													pdfFile = invokeurl
+													[
+														url :"https://www.zohoapis.com/crm/v7/Service_Requests/" + rec.get("id") + "/Attachments/" + a.get("id")
+														type :GET
+														connection:"zcrm"
+													];
+													pdfFile.setFileName(a.get("File_Name"));
+													pdfOk = true;
+												}
+											}
+										}
+									}
+									catch (ePdf)
+									{
+										pdfOk = false;
+										info "SERVICE STATUS: no PDF for " + rec.get("id") + " " + ePdf.toString();
+									}
+									if(pdfOk)
+									{
+										body = body + "<p style=\"color:#555;font-size:12px\">The service sheet PDF is attached.</p>";
+										sendmail
+										[
+											from :zoho.loginuserid
+											to :"accounting@ironwoodstairs.com"
+											subject :nSubject
+											message :body
+											Attachments :file:pdfFile
+										]
+									}
+									else
+									{
+										sendmail
+										[
+											from :zoho.loginuserid
+											to :"accounting@ironwoodstairs.com"
+											subject :nSubject
+											message :body
+										]
+									}
+									zoho.crm.updateRecord("Service_Requests",rec.get("id").toLong(),{"Invoice_Notice_Sent":zoho.currenttime.toString("yyyy-MM-dd'T'HH:mm:ss") + "-06:00"});
+									noticed = noticed + 1;
+								}
+								catch (eN)
+								{
+									failed = failed + 1;
+									info "SERVICE STATUS: ready to invoice FAILED " + rec.get("id") + " " + eN.toString();
 								}
 							}
 							newStatus = "Scheduled";
@@ -95,5 +208,5 @@ void schedule.sync_service_status()
 			}
 		}
 	}
-	info "SERVICE STATUS: " + checked + " checked, " + moved + " moved, " + failed + " failed.";
+	info "SERVICE STATUS: " + checked + " checked, " + moved + " moved, " + noticed + " ready to invoice, " + failed + " failed.";
 }
