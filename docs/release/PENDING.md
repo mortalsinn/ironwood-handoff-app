@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 93 | 2026-12-15 | Assignment email wording (function + widget) | Fix | Jeff: "You are up first" said nothing. The email to the first task's owner now says what was assigned. Service: subject "Service assigned to you: <project>", "A service project in Zoho Projects is assigned to you. Schedule the visit with the customer and complete the tasks on the project." Handoff: subject "First task assigned to you: <project>", "A new job has been handed off to production. The first task on the project is assigned to you." Both list Project, First task, Site and the date, with a link to the project. The Service form now sends the site address so it shows in the email. create_handoff_tasks saved in Zoho Dec 15. | |
 
 ## Workflow (no change to the live product)
 

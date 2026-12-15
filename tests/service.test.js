@@ -192,3 +192,10 @@ test('Service Request status follows the project, forward only; manual records g
     assert.ok(/parts = dealName\.replaceAll\(" \\\\\| "," - "\)\.toList\(" - "\);/.test(fill));
     assert.ok(/supply only\|tbc\|tbd\|budget/.test(fill) && /supply only\|tbc\|tbd\|budget/.test(svc));
 });
+
+test('the assignment email says what was assigned: service or first task, never "up first"', () => {
+    assert.ok(!/up first|You are first/i.test(dg));
+    assert.ok(/kickoffSubject = "Service assigned to you: " \+ projectName;/.test(dg));
+    assert.ok(/kickoffSubject = "First task assigned to you: " \+ projectName;/.test(dg));
+    assert.ok(/job_address: String\(f\.site \|\| ''\)\.trim\(\),/.test(svc));
+});

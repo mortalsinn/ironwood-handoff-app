@@ -1479,6 +1479,7 @@
             project_tags: ServicePlan.tags(f).map(t => ({ name: t, color_class: tagColors[t.toLowerCase()] || 'bg-tag19' })),
             project_owner: owner ? String(owner.id) : 'UNASSIGNED',
             needed_by: f.date || '', install_date: f.date || '',
+            job_address: String(f.site || '').trim(),
             install_date_label: f.date ? f.dateLabel : '', install_date_title: 'Service date',
             schedule_mode: p.mode,
             project_start: z(first), project_end: z(last),

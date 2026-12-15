@@ -1702,7 +1702,7 @@ standalone.set_handoff_progress(dealId,"6",progDone.toString(),progTotal.toStrin
 // =====================================
 // KICK-OFF MAIL TO THE FIRST TASK'S OWNER
 // Only on a NEW project: a re-run re-uses the project, and nobody wants the
-// same "you are up" mail twice for one job.
+// same assignment mail twice for one job.
 // Fail-open - a mail that does not send must never fail a completed handoff.
 // =====================================
 if(isReusedProject == "no" && firstOwnerEmail != "" && firstTaskName != "")
@@ -1712,9 +1712,19 @@ if(isReusedProject == "no" && firstOwnerEmail != "" && firstTaskName != "")
 		// Rebuilt here rather than reused: the link built at creation lives inside
 		// the create branch and is not in scope on every path.
 		kickoffUrl = "https://projects.zoho.com/portal/" + portalId + "#zp/projects/" + newProjectId + "/tasks/custom-view/" + taskViewId + "/gantt?group_by=none";
-		kickoffSubject = "You are up first: " + projectName;
-		kickoffBody = "<p>A new production job has been handed off and <b>your task is the first one</b>, so nothing is waiting on anyone else.</p>";
-		kickoffBody = kickoffBody + "<p><b>Job:</b> " + projectName + "<br/><b>Your first task:</b> " + firstTaskName + "</p>";
+		// Plain, specific wording (Jeff, Dec 15 2026): the subject says what was assigned and where.
+		isService = ifnull(payloadData.get("project_group"),"").trim() == "Service";
+		if(isService)
+		{
+			kickoffSubject = "Service assigned to you: " + projectName;
+			kickoffBody = "<p>A service project in Zoho Projects is assigned to you. Schedule the visit with the customer and complete the tasks on the project.</p>";
+		}
+		else
+		{
+			kickoffSubject = "First task assigned to you: " + projectName;
+			kickoffBody = "<p>A new job has been handed off to production. The first task on the project is assigned to you.</p>";
+		}
+		kickoffBody = kickoffBody + "<p><b>Project:</b> " + projectName + "<br/><b>First task:</b> " + firstTaskName + "</p>";
 		if(payloadData.get("job_address") != null && payloadData.get("job_address") != "")
 		{
 			kickoffBody = kickoffBody + "<p><b>Site:</b> " + payloadData.get("job_address") + "</p>";
@@ -1733,7 +1743,10 @@ if(isReusedProject == "no" && firstOwnerEmail != "" && firstTaskName != "")
 			kickoffBody = kickoffBody + "<p><b>Needed by:</b> " + payloadData.get("needed_by") + "</p>";
 		}
 		kickoffBody = kickoffBody + "<p><a href=\"" + kickoffUrl + "\">Open the project in Zoho Projects</a></p>";
-		kickoffBody = kickoffBody + "<p style=\"color:#888;font-size:12px\">Everyone after you is told automatically when the task before theirs is finished. You are first, so this one is sent by the handoff.</p>";
+		if(!isService)
+		{
+			kickoffBody = kickoffBody + "<p style=\"color:#888;font-size:12px\">The owner of the next task is notified when this task is closed.</p>";
+		}
 		// zoho.adminuserid is REJECTED at save time: "The from address can only be
 		// either zoho.loginuserid or a verified email address." loginuserid is the
 		// better answer anyway - the mail arrives from whoever ran the handoff, so
