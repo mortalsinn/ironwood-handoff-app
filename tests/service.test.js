@@ -198,7 +198,7 @@ test('Service Request status follows the project, forward only; manual records g
     const sync = fs.readFileSync(path.join(root, 'deluge_sync_service_status.dg'), 'utf8');
     assert.ok(/void schedule\.sync_service_status\(\)/.test(sync));
     assert.ok(/rank = \{"Requested":0,"Scheduled":1,"In progress":2,"Done":3\};/.test(sync));
-    assert.ok(/if\(rank\.containKey\(status\) && ifnull\(rank\.get\(newStatus\),0\) > ifnull\(rank\.get\(status\),0\)\)/.test(sync), 'never moves a status back, never moves one set by hand to something else');
+    assert.ok(/statusKey = if\(status == "","Requested",status\);\s*if\(rank\.containKey\(statusKey\) && ifnull\(rank\.get\(newStatus\),0\) > ifnull\(rank\.get\(statusKey\),0\)\)/.test(sync), 'never moves a status back, never moves one set by hand to something else');
     assert.ok(/if\(closed == total\)\s*\{\s*newStatus = "Done";/.test(sync));
     assert.ok(/connection:"zoho_projects_connection"/.test(sync));
     // Cancelled: never touched; a deleted project (6404) marks its request Cancelled.
@@ -206,7 +206,7 @@ test('Service Request status follows the project, forward only; manual records g
     assert.ok(/owesNotice = status == "Done" && ifnull\(rec\.get\("Billing"\),""\) == "Charge" && ifnull\(rec\.get\("Invoice_Notice_Sent"\),""\) == "" && createdDay >= 20261215;/.test(sync));
     // Deluge has no while or throw.
     assert.equal(/\bwhile\s*\(|\bthrow\b/.test(sync.split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')), false);
-    assert.ok(/if\(errCode == "6404"\)\s*\{\s*zoho\.crm\.updateRecord\("Service_Requests",rec\.get\("id"\)\.toLong\(\),\{"Status":"Cancelled"\}\);/.test(sync));
+    assert.ok(/if\(errCode == "6404" && status != "Done"\)\s*\{\s*zoho\.crm\.updateRecord\("Service_Requests",rec\.get\("id"\)\.toLong\(\),\{"Status":"Cancelled"\}\);/.test(sync));
     // create_handoff_tasks moves a new request to Scheduled, only from Requested or blank.
     assert.ok(/srMap\.put\("Status","Scheduled"\);/.test(dg));
     assert.ok(/ifnull\(srNow\.get\("Status"\),""\) == "Requested"/.test(dg));
@@ -268,6 +268,13 @@ test('when each task runs: the work on the service date at its own hours, never 
     r = run({ date: '2026-12-19', now: Date.UTC(2026, 11, 19, 17, 0) });
     assert.equal(dt(r.at('Perform Service Work').start), 'Mon, Dec 21, 8:00 AM');
     assert.ok(/is a weekend\. Perform Service Work is on Mon, Dec 21/.test(r.w.fit[1]), r.w.fit[1]);
+    // Seen Friday at 2 PM: 4 h no longer fits before Friday's 4 PM close, so the Monday, said plainly.
+    r = run({ date: '2026-12-19', now: Date.UTC(2026, 11, 18, 20, 0) });
+    assert.equal(dt(r.at('Perform Service Work').start), 'Mon, Dec 21, 8:00 AM');
+    assert.ok(/Perform Service Work is on Mon, Dec 21/.test(r.w.fit[1]), r.w.fit[1]);
+    // Seen Friday at 9 AM: it still fits on the Friday.
+    r = run({ date: '2026-12-19', now: Date.UTC(2026, 11, 18, 15, 0) });
+    assert.equal(dt(r.at('Perform Service Work').start), 'Fri, Dec 18, 9:00 AM');
     // Today, during the day: from now, on the quarter hour.
     r = run({ date: '2026-12-15' });
     assert.equal(dt(r.at('Perform Service Work').start), 'Tue, Dec 15, 12:00 PM');
@@ -366,7 +373,7 @@ test('accounting: a heads-up at Create for a charged service, Ready to invoice w
     // Ready to invoice: charged, the work task closed, not sent before; the time is recorded so it goes once.
     const sync = fs.readFileSync(path.join(__dirname, '..', 'deluge_sync_service_status.dg'), 'utf8');
     assert.ok(/if\(ifnull\(t\.get\("name"\),""\)\.contains\("Perform Service Work"\)\)\s*\{\s*workDone = true;/.test(sync));
-    assert.ok(/if\(workDone && ifnull\(rec\.get\("Billing"\),""\) == "Charge" && ifnull\(rec\.get\("Invoice_Notice_Sent"\),""\) == ""\)/.test(sync));
+    assert.ok(/if\(\(workDone \|\| status == "Done"\) && ifnull\(rec\.get\("Billing"\),""\) == "Charge" && ifnull\(rec\.get\("Invoice_Notice_Sent"\),""\) == ""\)/.test(sync));
     assert.ok(/nSubject = "Ready to invoice: " \+ nName;/.test(sync) && /to :"accounting@ironwoodstairs\.com"/.test(sync));
     assert.ok(/\{"Invoice_Notice_Sent":zoho\.currenttime\.toString\("yyyy-MM-dd'T'HH:mm:ss"\) \+ "-06:00"\}/.test(sync));
     assert.ok(sync.indexOf('Invoice_Notice_Sent":zoho') < sync.indexOf('newStatus = "Scheduled";'));     // before the status moves to Done
@@ -387,4 +394,12 @@ test('stair parts alone are Tom\'s, whatever the railing type', () => {
     ['Full metal railing', 'Wood railing', 'No railing', ''].forEach(rt => assert.equal(JSON.stringify(P.ownerTerms(tread, rt)), '["thomas","tom"]', rt));
     assert.equal(JSON.stringify(P.ownerTerms([{ name: 'Handrail', mat: 'Metal' }], 'Full metal railing')), '["jeffery","jeffrey"]');
     assert.equal(JSON.stringify(P.ownerTerms([{ name: 'Handrail', mat: 'Metal' }].concat(tread), 'Full metal railing')), '["joel"]');
+});
+
+test('round 2: the heads-up is marked before it is sent; a long sheet is scaled no more than it must be', () => {
+    assert.ok(/acctMark = zoho\.crm\.updateRecord\("Service_Requests",srId\.toLong\(\),\{"Accounting_Notice_Sent":zoho\.currenttime/.test(dg));
+    assert.ok(dg.indexOf('acctMark = zoho.crm.updateRecord') < dg.indexOf('to :"accounting@ironwoodstairs.com"'));
+    assert.ok(/catch \(eAc\)\s*\{\s*zoho\.crm\.updateRecord\("Service_Requests",srId\.toLong\(\),\{"Accounting_Notice_Sent":null\}\);/.test(dg));
+    assert.ok(/const fits = \(sc\) => sheetHeight\(PAGE_W_IN \/ sc\) \* sc <= PAGE_H_PX;/.test(svc));
+    assert.ok(/if \(restoredAt && !pending\(\)\)/.test(svc));
 });

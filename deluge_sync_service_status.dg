@@ -53,7 +53,7 @@ void schedule.sync_service_status()
 						{
 							errCode = ifnull(resp.get("error").get("code"),"").toString();
 						}
-						if(errCode == "6404")
+						if(errCode == "6404" && status != "Done")
 						{
 							zoho.crm.updateRecord("Service_Requests",rec.get("id").toLong(),{"Status":"Cancelled"});
 							moved = moved + 1;
@@ -89,7 +89,8 @@ void schedule.sync_service_status()
 									started = started + 1;
 								}
 							}
-							if(workDone && ifnull(rec.get("Billing"),"") == "Charge" && ifnull(rec.get("Invoice_Notice_Sent"),"") == "")
+							// Done by hand counts as the work being done.
+							if((workDone || status == "Done") && ifnull(rec.get("Billing"),"") == "Charge" && ifnull(rec.get("Invoice_Notice_Sent"),"") == "")
 							{
 								try
 								{
@@ -250,7 +251,9 @@ void schedule.sync_service_status()
 							{
 								newStatus = "In progress";
 							}
-							if(rank.containKey(status) && ifnull(rank.get(newStatus),0) > ifnull(rank.get(status),0))
+							// A blank status counts as Requested; a status set by hand outside the list is left alone.
+							statusKey = if(status == "","Requested",status);
+							if(rank.containKey(statusKey) && ifnull(rank.get(newStatus),0) > ifnull(rank.get(statusKey),0))
 							{
 								zoho.crm.updateRecord("Service_Requests",rec.get("id").toLong(),{"Status":newStatus});
 								moved = moved + 1;

@@ -157,7 +157,7 @@
         /* Footer */
         /* The footer lines up with the form column on a wide window. */
         .app-ftr { flex: 0 0 auto; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-            padding: 8px max(16px, calc((100% - 760px) / 2 + 24px));
+            padding: 8px max(24px, calc((100% - 760px) / 2 + 24px));
             background: var(--c-bg); border-top: 1px solid var(--c-line); }
         .ftr-msg { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; font-size: 12px; color: var(--c-text-2); }
         .ftr-msg.ok { color: var(--c-ok); } .ftr-msg.warn { color: var(--c-warn); } .ftr-msg.bad { color: var(--c-bad); }
@@ -175,6 +175,7 @@
         .btn-primary.done, .btn-primary.done:disabled { opacity: 1; background: var(--c-ok); cursor: default; }
         .btn-primary.done svg { width: 14px; height: 14px; }
         .ftr-actions { flex: none; display: flex; align-items: center; gap: 8px; }
+        @media (max-width: 520px) { .app-ftr { padding-left: 16px; padding-right: 16px; } }
         @media (max-width: 600px) { .app-ftr { flex-wrap: wrap; } .ftr-msg { flex: 1 1 100%; } .ftr-msg:empty { display: none; } .ftr-actions { margin-left: auto; } }
         .btn-secondary { height: 36px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--c-text); background: var(--c-bg);
             border: 1px solid var(--c-line-2); cursor: pointer; }
@@ -1338,7 +1339,10 @@
                         // A weekend or holiday: the working day before, unless that day has passed; then the
                         // working day after.
                         const before = S.prevWorkEnd(d * 1440);
-                        dayStart = before > now ? S.nextWorkStart(Math.floor(before / 1440) * 1440) : S.nextWorkStart(d * 1440);
+                        const work = rows.find(x => x.name === 'Perform Service Work');
+                        const need = work ? Math.round(work.amount * 60) : 0;
+                        const beforeOpen = S.nextWorkStart(Math.floor(before / 1440) * 1440);
+                        dayStart = before - Math.max(beforeOpen, startNow) >= need ? beforeOpen : S.nextWorkStart(d * 1440);
                         const why = S.holidayOfIso(f.date) || 'a weekend';
                         fit = ['warn', dayText(d * 1440) + ' is ' + why + '. Perform Service Work is on ' + dayText(dayStart) + '.'];
                     }
@@ -1356,7 +1360,8 @@
                             else {
                                 s0 = cur; if (e0 < s0) e0 = s0;
                                 const have = S.workBetween(s0, e0);
-                                if (!fit || fit[0] === 'ok') fit = ['warn', 'Order/Manufacture Materials has ' + (have ? S.fmt.duration(have) : 'no time') + ' before the service date (' + r.amount + ' days planned).'];
+                                const mt = 'Order/Manufacture Materials has ' + (have ? S.fmt.duration(have) : 'no time') + ' before the service date (' + r.amount + ' days planned).';
+                                if (!fit || fit[0] === 'ok') fit = ['warn', mt]; else if (fit[0] === 'warn') fit = ['warn', fit[1] + ' ' + mt];
                             }
                         } else { s0 = cur; e0 = S.advanceDays(s0, r.amount); kept = r.amount; }
                     } else if (r.name === 'Perform Service Work') {
@@ -2135,11 +2140,12 @@
     const sheetFit = () => {
         const h = sheetHeight(PAGE_W_IN);
         if (h <= PAGE_H_PX) return { scale: 1, widthIn: PAGE_W_IN };
-        let scale = PAGE_H_PX / h, widthIn = PAGE_W_IN / scale;
-        // Wider lines are shorter; measure again so the scale is no smaller than it needs to be.
-        const h2 = sheetHeight(widthIn);
-        scale = Math.min(1, PAGE_H_PX / h2, PAGE_W_IN / widthIn);
-        return { scale: scale, widthIn: widthIn };
+        // Wider lines are shorter, so the largest scale that fits is found by halving the range.
+        const fits = (sc) => sheetHeight(PAGE_W_IN / sc) * sc <= PAGE_H_PX;
+        let lo = PAGE_H_PX / h, hi = 1;
+        if (!fits(lo)) lo = Math.max(0.2, lo * 0.9);
+        for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+        return { scale: lo, widthIn: PAGE_W_IN / lo };
     };
     const fitPrintSheet = () => {
         const fit = sheetFit(), el = $('printSheet');
@@ -2267,12 +2273,16 @@
                 return fn ? fn.stage : 0;
             },
             // A failure: the card stays open in red with the reason; Try again or Close.
-            // undone: what was saved was removed again, so no step shows as done.
-            fail: (title, text, retryLabel, undone) => new Promise(resolve => {
+            // mode 'undone': what was saved was removed again, so no step shows as done and the bar is empty.
+            // mode 'partial': the project exists, so its first step shows as done.
+            fail: (title, text, retryLabel, mode) => new Promise(resolve => {
                 clearInterval(timer); clearInterval(creep);
                 const card = $('spOverlay').querySelector('.sp-card');
                 card.classList.add('failed');
-                if (undone) $('spSteps').querySelectorAll('.sp-step.done').forEach(x => x.classList.remove('done'));
+                if (mode === 'undone') {
+                    $('spSteps').querySelectorAll('.sp-step').forEach(x => x.classList.remove('done', 'now'));
+                    shown = 0; $('spFill').style.width = '0%'; $('spPct').innerHTML = '0<small>%</small>';
+                } else if (mode === 'partial' && (!fn || fn.stage < 2)) draw(2, '');
                 $('spTitle').textContent = title;
                 $('spNow').textContent = 'Stopped';
                 $('spErrText').textContent = text;
@@ -2438,7 +2448,7 @@
             }
             msg.className = 'ftr-msg ' + (noProject && fresh ? 'bad' : 'warn');
             msg.textContent = text;
-            const choice = await Progress.fail(title, text, retry, noProject && fresh);
+            const choice = await Progress.fail(title, text, retry, noProject && fresh ? 'undone' : noProject ? '' : 'partial');
             busy = false;
             btn.classList.remove('busy');
             btn.innerHTML = 'Create Service Project';
@@ -2572,7 +2582,7 @@
         refresh();
         // Take the keyboard so Escape closes the pop-up without a click into it first (Jeff, Dec 15 2026).
         try { window.focus(); document.querySelector('.svc-main').focus({ preventScroll: true }); } catch (e) {}
-        if (restoredAt) {
+        if (restoredAt && !pending()) {
             const m = $('ftrMsg');
             m.dataset.result = '1'; m.className = 'ftr-msg';
             const note = 'Draft restored from ' + S.fmt.dayTime(S.wallNow(restoredAt)) + '. Reset clears it.';
