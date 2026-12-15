@@ -46,6 +46,17 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   let ft = await footer(page);
   check(ft.off && /Reported by/.test(ft.msg) && /What needs doing/.test(ft.msg) && /Preferred service date/.test(ft.msg), 'Create off, required list: ' + ft.msg);
 
+  // Each item in the required list is a link to its question
+  const links = await page.evaluate(() => Array.from(document.querySelectorAll('#ftrMsg .ftr-jump')).map(b => b.dataset.go));
+  check(links.length >= 6 && links.indexOf('What needs doing') !== -1, 'required list items are links: ' + links.join(', '));
+  for (const [go, want] of [['What needs doing', 'work'], ['Crew size', 'crew'], ['Preferred service date', 'svcDateBtn'], ['Reported by', 'reportedBy']]) {
+    await page.evaluate((go) => document.querySelector('#ftrMsg .ftr-jump[data-go="' + go + '"]').click(), go);
+    await sleep(450);
+    const got = await page.evaluate(() => { const a = document.activeElement; const r = a.getBoundingClientRect(); const main = document.querySelector('.svc-main').getBoundingClientRect();
+      return { id: a.id || a.name, inView: r.top >= main.top - 1 && r.bottom <= main.bottom + 1 }; });
+    check(got.id === want && got.inView, 'link "' + go + '" scrolls to and focuses its question (' + got.id + ', in view ' + got.inView + ')');
+  }
+
   // Notes boxes open under Reported by, Likely cause and Billing, with an example for the answer picked
   for (const [n, v, box, hintRe] of [['reportedBy', 'Builder', 'reportedByNotesBox', /caller/i], ['cause', 'Wear', 'causeNotesBox', /worn/i], ['billing', 'Charge', 'billingNotesBox', /PO number/]]) {
     check(!(await shown(page, box)), n + ' notes hidden before a choice');

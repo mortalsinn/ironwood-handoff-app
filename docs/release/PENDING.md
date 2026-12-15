@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 95 | 2026-12-15 | Service form: required list as links (widget) | Improvement | Jeff: each name in the footer's "Required:" and "Check:" list is now a link that scrolls to its question, focuses it and briefly highlights it. | |
 
 ## Workflow (no change to the live product)
 

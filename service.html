@@ -134,6 +134,11 @@
             background: var(--c-bg); border-top: 1px solid var(--c-line); }
         .ftr-msg { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; font-size: 12px; color: var(--c-text-2); }
         .ftr-msg.ok { color: var(--c-ok); } .ftr-msg.warn { color: var(--c-warn); } .ftr-msg.bad { color: var(--c-bad); }
+        .ftr-jump { padding: 0; border: 0; background: none; font: inherit; color: var(--c-accent-text); text-decoration: underline; cursor: pointer; }
+        .ftr-jump:hover { color: var(--c-accent); }
+        .ftr-jump:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; border-radius: 3px; }
+        .q.jump-flash { animation: jumpflash 1.6s ease-out; }
+        @keyframes jumpflash { 0%, 40% { background: var(--c-accent-bg); box-shadow: 0 0 0 6px var(--c-accent-bg); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
         .ftr-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--c-accent-text); cursor: pointer; text-decoration: underline; }
         .btn-primary { flex: none; height: 36px; padding: 0 18px; border-radius: 8px; display: inline-flex; align-items: center; gap: 8px;
             font-size: 13px; font-weight: 600; color: #fff; background: var(--c-accent); border: 0; cursor: pointer; white-space: nowrap; }
@@ -1549,6 +1554,22 @@
         if (!busy) gate();
     };
     const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    // Where each required answer is: a field to focus, or a choice group (its first choice).
+    const JUMP = { 'Reported by': '[data-choices="reportedBy"]', 'Site address': '#siteAddress', 'What needs doing': '#work', 'Billing': '[data-choices="billing"]',
+                   'Materials list': '#materialList', 'Source': '[data-choices="materialFrom"]', 'Crew size': '#crew', 'Estimated hours': '#hours',
+                   'Preferred service date': '.date-wrap[data-date="svcDate"] .pref-btn' };
+    $('ftrMsg').addEventListener('click', (e) => {
+        const b = e.target.closest('.ftr-jump');
+        if (!b) return;
+        const el = document.querySelector(JUMP[b.dataset.go]);
+        if (!el) return;
+        const q = el.closest('.q') || el.parentElement;
+        q.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        const focusEl = el.matches('input, textarea, select, button') ? el : el.querySelector('input');
+        if (focusEl) setTimeout(() => focusEl.focus({ preventScroll: true }), 250);
+        q.classList.remove('jump-flash'); void q.offsetWidth; q.classList.add('jump-flash');
+        setTimeout(() => q.classList.remove('jump-flash'), 1600);
+    });
     const READ_FAILED = 'Could not read the projects on this Deal. Reopen to try again.';
     const gate = () => {
         const f = readForm();
@@ -1567,6 +1588,11 @@
         else if (!dealName) { reason = 'The Deal has no name. Name it in Zoho CRM, then reopen.'; isBad = true; }
         else if (f.date && (ServicePlan.when(f, ServicePlan.tasks(f), Date.now(), S).fit || [])[0] === 'bad') { reason = 'The preferred service date has passed. Pick a date from today on.'; isBad = true; }
         else reason = [miss.length ? 'Required: ' + miss.join(', ') + '.' : '', invalid.length ? 'Check: ' + invalid.join(', ') + '.' : ''].filter(Boolean).join(' ');
+        // The same list as links: each one jumps to its question.
+        const jump = (n) => JUMP[n] ? '<button type="button" class="ftr-jump" data-go="' + n + '">' + esc(n) + '</button>' : esc(n);
+        const reasonHtml = (miss.length || invalid.length) && dealId && existingProjects !== null && dealName
+            ? [miss.length ? 'Required: ' + miss.map(jump).join(', ') + '.' : '', invalid.length ? 'Check: ' + invalid.map(jump).join(', ') + '.' : ''].filter(Boolean).join(' ')
+            : esc(reason);
         const btn = $('createBtn');
         if (doneLock) { btn.disabled = true; btn.classList.add('done'); btn.innerHTML = CHECK_SVG + 'Created'; btn.title = ''; return; }
         btn.classList.remove('done');
@@ -1574,7 +1600,7 @@
         btn.disabled = !!reason;
         btn.title = reason;
         const m = $('ftrMsg');
-        if (!m.dataset.result) { m.className = 'ftr-msg' + (isBad ? ' bad' : ''); m.textContent = reason; }
+        if (!m.dataset.result) { m.className = 'ftr-msg' + (isBad ? ' bad' : ''); m.innerHTML = reason ? '<span>' + reasonHtml + '</span>' : ''; }
     };
     $('svcForm').addEventListener('input', () => { if (!doneLock) delete $('ftrMsg').dataset.result; refresh(); });
     $('svcForm').addEventListener('change', (e) => {
