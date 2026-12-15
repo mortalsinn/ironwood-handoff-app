@@ -1546,6 +1546,13 @@
         if (numbered) return numbered;
         const loose = deal.Deal_Name.match(/\b\d+\s+[a-zA-Z0-9\s,]+?(?:NW|NE|SW|SE|Calgary|Airdrie|Okotoks|Cochrane)\b/i);
         if (loose) return loose[0].trim();
+        // The Deal name format "Client - SCOPE - Site": everything after the scope, when it is a place
+        // ("Vantage Rise B08", "Lot 68 and 69, Tamarack Rd, Claresholm"), not "SUPPLY ONLY" or "address TBC".
+        const parts = deal.Deal_Name.split(/\s+[-\u2013|]\s+/).map(t => t.trim()).filter(Boolean);
+        if (parts.length >= 3) {
+            const site = parts.slice(2).join(' - ').replace(/[\s\-\u2013|]+$/, '').trim();
+            if (site && !/\b(supply only|tbc|tbd|budget)\b/i.test(site)) return site;
+        }
         return deal.Deal_Name.trim();
     };
     const parse = (r) => { const m = r && r.details && r.details.statusMessage; return typeof m === 'string' ? JSON.parse(m || '{}') : (m || {}); };
