@@ -36,7 +36,7 @@
         .hdr-job { min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
         /* Body: one column. The form, then the plan it creates. */
-        .svc-main { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+        .svc-main { flex: 1 1 auto; min-height: 0; overflow-y: auto; outline: none; }
         .svc-pane { width: 100%; max-width: 760px; margin: 0 auto; padding: 20px 24px 8px; }
         .svc-plan { padding-top: 0; padding-bottom: 32px; }
         .svc-plan > .sec-h { margin: 0 0 10px; padding-top: 22px; border-top: 1px solid var(--c-line); }
@@ -222,7 +222,7 @@
         </div>
     </header>
 
-    <main class="svc-main">
+    <main class="svc-main" tabindex="-1">
         <form id="svcForm" class="svc-pane" autocomplete="off" onsubmit="return false">
                 <h2 class="sec-h">Request</h2>
                 <div class="q">
@@ -1413,7 +1413,8 @@
             const res = await ZOHO.CRM.FUNCTIONS.execute('service_deal_estimates', { arguments: JSON.stringify({ dealId: dealId }) });
             const out = res && res.details && typeof res.details.output === 'string' ? res.details.output : '';
             if (!out || /^Error/.test(out)) throw new Error(out || 'no answer');
-            estimates = JSON.parse(out).filter(x => x && x.id).map(x => ({ id: String(x.id), number: x.number, date: x.date, total: x.total, status: x.status, customer_id: x.customer_id ? String(x.customer_id) : '' }));
+            const parsed = JSON.parse(out);
+            estimates = (Array.isArray(parsed) ? parsed : [parsed]).filter(x => x && x.id).map(x => ({ id: String(x.id), number: x.number, date: x.date, total: x.total, status: x.status, customer_id: x.customer_id ? String(x.customer_id) : '' }));
             $('estMsg').textContent = estimates.length ? '' : 'This Deal has no estimates yet.';
         } catch (e) {
             console.warn('[service] estimates', e);
@@ -2208,6 +2209,8 @@
         const restoredAt = dealId ? restoreDraft() : 0;
         draftReady = true;
         refresh();
+        // Take the keyboard so Escape closes the pop-up without a click into it first (Jeff, Dec 15 2026).
+        try { window.focus(); document.querySelector('.svc-main').focus({ preventScroll: true }); } catch (e) {}
         if (restoredAt) {
             const m = $('ftrMsg');
             m.dataset.result = '1'; m.className = 'ftr-msg';

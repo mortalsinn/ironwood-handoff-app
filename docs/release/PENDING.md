@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 107 | 2026-12-15 | Service form: estimates fixed, Escape without a click (widget + function) | Fix | Jeff's test: "Zoho Books estimates could not be read". Two causes, both fixed: Books answers "Invalid value passed for zcrm_potential_id" for a Deal that never had an estimate (now an empty list, "This Deal has no estimates yet"), and a Deal with one estimate came back as the estimate alone instead of a list (the function now always returns a list; the form accepts either). service_deal_estimates also has REST API OAuth on, like create_handoff_tasks; saved in Zoho and checked on two Deals Dec 15. The form takes the keyboard when it opens, so Escape closes it without clicking into it first. | |
 
 ## Workflow (no change to the live product)
 

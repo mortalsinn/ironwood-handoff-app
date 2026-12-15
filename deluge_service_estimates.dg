@@ -28,6 +28,12 @@ string standalone.service_deal_estimates(String dealId)
 			type :GET
 			headers:{"Authorization":"Zoho-oauthtoken " + accessToken}
 		];
+		// A Deal that has never had a Books estimate is unknown to Books: it answers "Invalid value
+		// passed for zcrm_potential_id" instead of an empty list. That is no estimates, not an error.
+		if(ifnull(resp.get("message"),"").toString().contains("zcrm_potential_id"))
+		{
+			return "[]";
+		}
 		if(resp.get("code") == null || resp.get("code").toString() != "0")
 		{
 			return "Error: " + ifnull(resp.get("message"),"Zoho Books did not answer.");
@@ -45,5 +51,15 @@ string standalone.service_deal_estimates(String dealId)
 	{
 		return "Error: " + err.toString();
 	}
-	return out.toString();
+	// Always a JSON list: Deluge prints a one-item list as the item alone.
+	json = "[";
+	for each  m in out
+	{
+		if(json != "[")
+		{
+			json = json + ",";
+		}
+		json = json + m.toString();
+	}
+	return json + "]";
 }
