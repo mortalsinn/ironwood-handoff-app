@@ -27,24 +27,7 @@ void schedule.sync_service_status()
 			{
 				status = ifnull(rec.get("Status"),"");
 				pid = ifnull(rec.get("Project_ID"),"").toString().trim();
-				// A charged request set to Done by hand still gets its Ready to invoice email (requests from
-				// Dec 15 2026 on, so older finished jobs are not emailed).
-				created = ifnull(rec.get("Created_Time"),"").toString();
-				createdDay = 0;
-				if(created.length() >= 10)
-				{
-					createdDay = created.subString(0,10).replaceAll("-","").toLong();
-				}
-				inScope = false;
-				if(status != "Done" && status != "Cancelled")
-				{
-					inScope = true;
-				}
-				if(status == "Done" && ifnull(rec.get("Billing"),"") == "Charge" && ifnull(rec.get("Invoice_Notice_Sent"),"") == "" && createdDay >= 20261215)
-				{
-					inScope = true;
-				}
-				if(inScope && pid != "")
+				if(status != "Done" && status != "Cancelled" && pid != "")
 				{
 					checked = checked + 1;
 					try
@@ -63,11 +46,8 @@ void schedule.sync_service_status()
 						}
 						if(errCode == "6404")
 						{
-							if(status != "Done")
-							{
-								zoho.crm.updateRecord("Service_Requests",rec.get("id").toLong(),{"Status":"Cancelled"});
-								moved = moved + 1;
-							}
+							zoho.crm.updateRecord("Service_Requests",rec.get("id").toLong(),{"Status":"Cancelled"});
+							moved = moved + 1;
 						}
 						else if(tasks != null && tasks.size() > 0)
 						{
@@ -100,13 +80,7 @@ void schedule.sync_service_status()
 									started = started + 1;
 								}
 							}
-							// Done by hand counts as the work being done.
-							ready = workDone;
-							if(status == "Done")
-							{
-								ready = true;
-							}
-							if(ready && ifnull(rec.get("Billing"),"") == "Charge" && ifnull(rec.get("Invoice_Notice_Sent"),"") == "")
+							if(workDone && ifnull(rec.get("Billing"),"") == "Charge" && ifnull(rec.get("Invoice_Notice_Sent"),"") == "")
 							{
 								try
 								{
@@ -120,56 +94,17 @@ void schedule.sync_service_status()
 									rows.add({"k":"Project","v":nName});
 									rows.add({"k":"Deal","v":dealName});
 									rows.add({"k":"Site","v":ifnull(rec.get("Site_Address"),"")});
-									svcType = ifnull(rec.get("Service_Type"),"");
-									if(svcType == "Other")
-									{
-										for each  od in ifnull(rec.get("Other_Details"),"").toList(NL)
-										{
-											if(od.startsWith("Service type: "))
-											{
-												svcType = "Other: " + od.subString(14,od.length());
-											}
-										}
-									}
-									rows.add({"k":"Service type","v":svcType});
+									rows.add({"k":"Service type","v":ifnull(rec.get("Service_Type"),"")});
 									rows.add({"k":"What needs doing","v":ifnull(rec.get("What_Needs_Doing"),"")});
 									estText = ifnull(rec.get("Estimate_Number"),"");
 									if(estText != "" && rec.get("Estimate_Total") != null)
 									{
-										amt = rec.get("Estimate_Total").toDecimal().round(2).toString();
-										if(!amt.contains("."))
-										{
-											amt = amt + ".00";
-										}
-										else if(amt.length() - amt.indexOf(".") == 2)
-										{
-											amt = amt + "0";
-										}
-										whole = amt.getPrefix(".");
-										grouped = "";
-										for each  g in {1,2,3,4,5}
-										{
-											if(whole.length() > 3)
-											{
-												grouped = "," + whole.subString(whole.length() - 3,whole.length()) + grouped;
-												whole = whole.subString(0,whole.length() - 3);
-											}
-										}
-										estText = estText + ", $" + whole + grouped + "." + amt.getSuffix(".");
+										estText = estText + ", $" + rec.get("Estimate_Total").toDecimal().round(2);
 									}
-									if(estText == "")
-									{
-										estText = "None linked";
-									}
-									rows.add({"k":"Estimate","v":estText});
+									rows.add({"k":"Estimate","v":if(estText == "","None linked",estText)});
 									rows.add({"k":"Billing notes","v":ifnull(rec.get("Billing_Notes"),"")});
 									nSubject = "Ready to invoice: " + nName;
-									lead = "The service work is marked done in Zoho Projects.";
-									if(!workDone)
-									{
-										lead = "The service request is marked Done in Zoho CRM.";
-									}
-									body = "<p>" + lead + " The job is ready to invoice.</p><table style=\"border-collapse:collapse;font-size:14px\">";
+									body = "<p>The service work is marked done in Zoho Projects. The job is ready to invoice.</p><table style=\"border-collapse:collapse;font-size:14px\">";
 									for each  r in rows
 									{
 										v = r.get("v").toString().trim();
@@ -217,49 +152,30 @@ void schedule.sync_service_status()
 										pdfOk = false;
 										info "SERVICE STATUS: no PDF for " + rec.get("id") + " " + ePdf.toString();
 									}
-									// Marked first, so a failed write can never send the email every hour; a failed send clears
-									// the mark again, so the next run tries once more.
-									mark = zoho.crm.updateRecord("Service_Requests",rec.get("id").toLong(),{"Invoice_Notice_Sent":zoho.currenttime.toString("yyyy-MM-dd'T'HH:mm:ss") + "-06:00"});
-									if(mark != null && mark.get("id") != null)
+									if(pdfOk)
 									{
-										try
-										{
-											if(pdfOk)
-											{
-												body = body + "<p style=\"color:#555;font-size:12px\">The service sheet PDF is attached.</p>";
-												sendmail
-												[
-													from :zoho.loginuserid
-													to :"accounting@ironwoodstairs.com"
-													subject :nSubject
-													message :body
-													Attachments :file:pdfFile
-												]
-											}
-											else
-											{
-												sendmail
-												[
-													from :zoho.loginuserid
-													to :"accounting@ironwoodstairs.com"
-													subject :nSubject
-													message :body
-												]
-											}
-											noticed = noticed + 1;
-										}
-										catch (eSend)
-										{
-											zoho.crm.updateRecord("Service_Requests",rec.get("id").toLong(),{"Invoice_Notice_Sent":null});
-											failed = failed + 1;
-											info "SERVICE STATUS: ready to invoice email FAILED " + rec.get("id") + " " + eSend.toString();
-										}
+										body = body + "<p style=\"color:#555;font-size:12px\">The service sheet PDF is attached.</p>";
+										sendmail
+										[
+											from :zoho.loginuserid
+											to :"accounting@ironwoodstairs.com"
+											subject :nSubject
+											message :body
+											Attachments :file:pdfFile
+										]
 									}
 									else
 									{
-										failed = failed + 1;
-										info "SERVICE STATUS: Invoice Notice Sent not saved for " + rec.get("id") + " " + mark;
+										sendmail
+										[
+											from :zoho.loginuserid
+											to :"accounting@ironwoodstairs.com"
+											subject :nSubject
+											message :body
+										]
 									}
+									zoho.crm.updateRecord("Service_Requests",rec.get("id").toLong(),{"Invoice_Notice_Sent":zoho.currenttime.toString("yyyy-MM-dd'T'HH:mm:ss") + "-06:00"});
+									noticed = noticed + 1;
 								}
 								catch (eN)
 								{
@@ -276,13 +192,7 @@ void schedule.sync_service_status()
 							{
 								newStatus = "In progress";
 							}
-							// A blank status counts as Requested; a status set by hand outside the list is left alone.
-							statusKey = status;
-							if(status == "")
-							{
-								statusKey = "Requested";
-							}
-							if(rank.containKey(statusKey) && ifnull(rank.get(newStatus),0) > ifnull(rank.get(statusKey),0))
+							if(ifnull(rank.get(newStatus),0) > ifnull(rank.get(status),0))
 							{
 								zoho.crm.updateRecord("Service_Requests",rec.get("id").toLong(),{"Status":newStatus});
 								moved = moved + 1;
