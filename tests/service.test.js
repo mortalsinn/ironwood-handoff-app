@@ -209,7 +209,7 @@ test('Service Request status follows the project, forward only; manual records g
     assert.ok(/ifnull\(srNow\.get\("Status"\),""\) == "Requested"/.test(dg));
     // fill_service_from_deal: the part of the Deal name after the scope, as the widget does.
     const fill = fs.readFileSync(path.join(root, 'deluge_fill_service.dg'), 'utf8');
-    assert.ok(/parts = dealName\.replaceAll\(" \\\\\| "," - "\)\.toList\(" - "\);/.test(fill));
+    assert.ok(/parts = dealName\.replaceAll\(" \\\| "," - "\)\.toList\(" - "\);/.test(fill));
     assert.ok(/supply only\|tbc\|tbd\|budget/.test(fill) && /supply only\|tbc\|tbd\|budget/.test(svc));
 });
 

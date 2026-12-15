@@ -78,9 +78,9 @@ void automation.fill_service_from_deal(String recordId)
 		}
 		if(addr == "" && dealName != "")
 		{
-			streetish = "(?i)^\\s*\\d+[a-z]?\\s+.*?(\\b(st|street|ave|avenue|rd|road|dr|drive|way|wy|cres|crescent|cl|close|blvd|boulevard|pl|place|gate|green|grove|link|landing|bay|court|ct|terrace|tc|heights|hts|manor|park|pt|point|ridge|rise|row|square|sq|trail|tr|view|villas|common|circle|cir)\\b|\\b(NW|NE|SW|SE)\\b).*$";
-			numbered = "(?i)^\\s*\\d+[a-z]?\\s+\\S.*$";
-			segments = dealName.replaceAll("\\|","-").toList("-");
+			streetish = "(?i)^\s*\d+[a-z]?\s+.*?(\b(st|street|ave|avenue|rd|road|dr|drive|way|wy|cres|crescent|cl|close|blvd|boulevard|pl|place|gate|green|grove|link|landing|bay|court|ct|terrace|tc|heights|hts|manor|park|pt|point|ridge|rise|row|square|sq|trail|tr|view|villas|common|circle|cir)\b|\b(NW|NE|SW|SE)\b).*$";
+			numbered = "(?i)^\s*\d+[a-z]?\s+\S.*$";
+			segments = dealName.replaceAll("\|","-").toList("-");
 			// A street-like segment first, then one that starts with a number and a word.
 			for each  seg in segments
 			{
@@ -103,7 +103,7 @@ void automation.fill_service_from_deal(String recordId)
 		// ("Vantage Rise B08"), not "SUPPLY ONLY" or "address TBC". The widget uses the same rule.
 		if(addr == "" && dealName != "")
 		{
-			parts = dealName.replaceAll(" \\| "," - ").toList(" - ");
+			parts = dealName.replaceAll(" \| "," - ").toList(" - ");
 			if(parts.size() >= 3)
 			{
 				site = "";
@@ -120,8 +120,8 @@ void automation.fill_service_from_deal(String recordId)
 					}
 					i = i + 1;
 				}
-				site = site.replaceAll("[\\s\\-|]+$","").trim();
-				if(site != "" && site.replaceAll("(?i).*\\b(supply only|tbc|tbd|budget)\\b.*","") != "")
+				site = site.replaceAll("[\s\-|]+$","").trim();
+				if(site != "" && site.replaceAll("(?i).*\b(supply only|tbc|tbd|budget)\b.*","") != "")
 				{
 					addr = site;
 				}

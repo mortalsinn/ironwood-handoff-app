@@ -782,10 +782,19 @@ test('CRM notes: one Status post per note on the project, no CRM Notes.txt', () 
 test('CRM note body cleaning: the function lines turn note HTML into plain text', () => {
     const dg = fs.readFileSync(path.join(__dirname, '..', 'deluge_handoff_function.dg'), 'utf8');
     const block = /CLEAN BODY: BEGIN[\s\S]*?CLEAN BODY: END/.exec(dg)[0];
-    // Run each cnBody line as Deluge would: a "\\" in a literal is one backslash, "\"" a quote,
-    // NL a real line break; replaceAll is a Java regex (the patterns here read the same in JS).
-    const lit = (s) => s.replace(/\\(["\\])/g, '$1');
-    const arg = (a) => a.trim() === 'NL' ? '\n' : a.trim() === 'NL + NL' ? '\n\n' : lit(a.trim().slice(1, -1));
+    // Run each cnBody line as Deluge does: a backslash in a literal stays as written (only \" is a quote),
+    // NL a real line break, + joins; replaceAll is a Java regex (the patterns here read the same in JS).
+    const LIT = '"(?:\\\\.|[^"\\\\])*"', TERM = '(?:' + LIT + '|NL)';
+    const expr = (a) => a.split(/\s*\+\s*(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(t => t.trim() === 'NL' ? '\n' : t.trim().slice(1, -1).replace(/\\"/g, '"')).join('');
+    const CALL = new RegExp('replaceAll\\((' + TERM + '(?:\\s*\\+\\s*' + TERM + ')*),\\s*(' + TERM + '(?:\\s*\\+\\s*' + TERM + ')*)\\)', 'g');
+    const run = (v, l) => {
+        for (const m of l.matchAll(CALL)) {
+            let pat = expr(m[1]), flags = 'g';
+            if (pat.startsWith('(?i)')) { pat = pat.slice(4); flags = 'gi'; }
+            v = v.replace(new RegExp(pat, flags), expr(m[2]).replace(/\$/g, '$$$$').replace(/\$\$1/g, '$1'));
+        }
+        return v;
+    };
     // The users map the function builds once per handoff (CRM user id to full name).
     const users = { '4797857000019976001': 'Joel Nalder', '4797857000029998001': 'Thomas Macleod' };
     const clean = (body) => {
@@ -796,14 +805,21 @@ test('CRM note body cleaning: the function lines turn note HTML into plain text'
                 Object.keys(users).forEach(id => { v = v.replace(new RegExp('crm\\[user#' + id + '#[^\\]]*\\]crm', 'g'), '@' + users[id]); });
                 return;
             }
-            for (const m of l.matchAll(/replaceAll\(("(?:\\.|[^"\\])*"),\s*(NL \+ NL|NL|"(?:\\.|[^"\\])*")\)/g)) {
-                let pat = lit(m[1].slice(1, -1)), flags = 'g';
-                if (pat.startsWith('(?i)')) { pat = pat.slice(4); flags = 'gi'; }
-                v = v.replace(new RegExp(pat, flags), arg(m[2]));
-            }
+            v = run(v, l);
         });
         return v;
     };
+    // The Feed post escape keeps every letter and digit (Dec 15 2026: a doubled backslash stripped capitals and digits).
+    const escLines = dg.split('\n').filter(l => /^\s*esc = /.test(l));
+    const escape = (t) => escLines.reduce(run, t);
+    assert.equal(escape('Note\nJeffery Chan, 2026-12-14 16:21\nSide door lock box 4471: "oak" & <b>'),
+        'Note<br>Jeffery Chan, 2026-12-14 16:21<br>Side door lock box 4471: &quot;oak&quot; &amp; &lt;b&gt;');
+    assert.equal(escape('tab\there\rx'), 'tab here' + 'x');
+    // No regex in any function file doubles its backslashes.
+    ['deluge_handoff_function.dg', 'deluge_fill_service.dg'].forEach(f => {
+        const code = fs.readFileSync(path.join(__dirname, '..', f), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
+        assert.equal(/replaceAll\("[^"]*\\\\[^"]*"/.test(code.replace('"[\\\\$]"', '')), false, f);
+    });
     assert.equal(clean('For long Run on the upper stair, we need a center post. (anything over 6ft with 10mm)<br><span><br></span><span><br></span>'),
         'For long Run on the upper stair, we need a center post. (anything over 6ft with 10mm)');
     assert.equal(clean('<div>Line one</div><div>Line two</div>'), 'Line one\nLine two');

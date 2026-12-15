@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 111 | 2026-12-15 | Handoff and Service: project Feed posts (Zoho function) | Fix | The Feed posts made from the Deal's notes (and the service request post) lost every capital letter, number and colon ("ote / effery han" for "Note / Jeffery Chan"), and line breaks inside a note ran together. Cause: Deluge keeps a backslash in a string as written, so the doubled backslashes in the function's text-cleaning patterns matched the wrong characters. Every pattern now uses single backslashes, in create_handoff_tasks and fill_service_from_deal (the address-from-Deal-name rule also starts working). Since Nov 25 2026. | (this commit) |
 
 ## Workflow (no change to the live product)
 
