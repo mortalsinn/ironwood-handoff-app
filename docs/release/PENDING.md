@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 104 | 2026-12-15 | Service form: draft kept per Deal (widget) | Improvement | Jeff: closing the pop-up half way lost the answers. Every answer is saved as a draft for that Deal in the browser as it is typed (not the Deal's own fill); reopening the form on the Deal brings it back with "Draft restored from <time>. Reset clears it." Create and Reset clear the draft; drafts older than 30 days are ignored. | |
 
 ## Workflow (no change to the live product)
 

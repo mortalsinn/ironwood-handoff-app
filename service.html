@@ -1602,6 +1602,43 @@
     const stateKey = () => JSON.stringify([readForm(), OWNER_IDS.map(id => $(id).value)]);
     // After a create: the button stays "Created" and the plan keeps the created name until an answer changes.
     const checkLock = () => { if (doneLock && stateKey() !== doneLock.snap) { doneLock = null; delete $('ftrMsg').dataset.result; } };
+    // ---- Draft: the answers so far, kept per Deal in this browser until Create or Reset ----
+    const draftKey = () => 'ironwood_service_draft_' + dealId;
+    let draftReady = false;            // false until the Deal is loaded and any draft restored
+    let draftDirty = false;            // only what a person did is saved, never the Deal's own fill
+    ['input', 'change', 'click'].forEach(ev => $('svcForm').addEventListener(ev, () => { if (draftReady) draftDirty = true; }, true));
+    let draftTimer = null;
+    const DATE_IDS = ['reported', 'origInstall', 'svcDate'];
+    const saveDraft = () => {
+        if (!draftReady || !draftDirty || !dealId || doneLock) return;
+        clearTimeout(draftTimer);
+        draftTimer = setTimeout(() => {
+            const d = { at: Date.now(), values: {}, checked: [], dates: {}, touched: Array.from(touched), callerAuto: callerAuto };
+            document.querySelectorAll('#svcForm input[type="text"], #svcForm input[type="tel"], #svcForm input[type="number"], #svcForm textarea, #svcForm select')
+                .forEach(el => { if (el.id) d.values[el.id] = el.value; });
+            document.querySelectorAll('#svcForm input[type="radio"]:checked, #svcForm input[type="checkbox"]:checked').forEach(el => d.checked.push([el.name, el.value]));
+            DATE_IDS.forEach(id => { d.dates[id] = dates[id].get(); });
+            try { localStorage.setItem(draftKey(), JSON.stringify(d)); } catch (e) {}
+        }, 300);
+    };
+    const clearDraft = () => { clearTimeout(draftTimer); try { localStorage.removeItem(draftKey()); } catch (e) {} };
+    // Put a saved draft back (kept 30 days). Returns when it was saved, or 0.
+    const restoreDraft = () => {
+        let d = null;
+        try { d = JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch (e) { d = null; }
+        if (!d || !d.at || Date.now() - d.at > 30 * 864e5) return 0;
+        document.querySelectorAll('#svcForm input[type="radio"], #svcForm input[type="checkbox"]').forEach(el => { el.checked = false; });
+        (d.checked || []).forEach(([n, v]) => { const el = document.querySelector('#svcForm input[name="' + n + '"][value="' + String(v).replace(/"/g, '\\"') + '"]'); if (el) el.checked = true; });
+        Object.keys(d.values || {}).forEach(id => {
+            const el = document.getElementById(id); if (!el) return;
+            if (el.tagName === 'SELECT' && !Array.from(el.options).some(o => o.value === d.values[id])) return;
+            el.value = d.values[id];
+        });
+        DATE_IDS.forEach(id => { if (d.dates && d.dates[id] != null) dates[id].set(d.dates[id], true); });
+        (d.touched || []).forEach(t => touched.add(t));
+        callerAuto = d.callerAuto || '';
+        return d.at;
+    };
     const refresh = () => {
         $('matBox').classList.toggle('hidden', val('materials') !== 'Yes');
         Object.keys(NOTES_UI).forEach(k => {
@@ -1659,6 +1696,7 @@
         $('planTags').innerHTML = '<span class="tags-lbl">Tags</span>' + ServicePlan.tags(p.f).map(t => '<span class="tag">' + esc(t) + '</span>').join('');
         $('ownInvoiceWrap').classList.toggle('hidden', p.f.billing !== 'Charge');
         if (!busy) gate();
+        saveDraft();
     };
     const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     // Where each required answer is: a field to focus, or a choice group (its first choice).
@@ -1845,12 +1883,14 @@
         document.querySelectorAll('#svcForm input[type="text"], #svcForm input[type="tel"], #svcForm input[type="number"], #svcForm textarea').forEach(i => { i.value = ''; });
         dates.origInstall.set('', true); dates.svcDate.set('', true); dates.reported.set(todayIso(), true);
         touched.clear();
+        clearDraft();
         callerAuto = '';
         doneLock = null;
         delete $('ftrMsg').dataset.result;
         fillFromDeal();
         fillOwners();
         refresh();
+        clearDraft(); draftDirty = false;
         const top = document.querySelector('.svc-main'); if (top) top.scrollTop = 0;
     });
     $('printBtn').addEventListener('click', () => {
@@ -1963,6 +2003,7 @@
         btn.innerHTML = ok ? 'Created' : 'Create Service Project';
         if (ok) {
             try { localStorage.removeItem(pendingKey()); } catch (e) {}
+            clearDraft(); draftDirty = false;
             (existingProjects = existingProjects || []).push(payload.project_name);
             doneLock = { snap: stateKey(), name: payload.project_name };
             btn.disabled = true;
@@ -2067,7 +2108,14 @@
             }
         }
         fillOwners();
+        const restoredAt = dealId ? restoreDraft() : 0;
+        draftReady = true;
         refresh();
+        if (restoredAt) {
+            const m = $('ftrMsg');
+            m.dataset.result = '1'; m.className = 'ftr-msg';
+            m.textContent = 'Draft restored from ' + S.fmt.dayTime(S.wallNow(restoredAt)) + '. Reset clears it.';
+        }
     };
     fillOwners();
     refresh();
