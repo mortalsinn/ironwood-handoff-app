@@ -184,6 +184,49 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   await page.emulateMediaType('screen');
   if (process.env.SHOTS) fs.copyFileSync(pdf, path.join(process.env.SHOTS, 'service-print.pdf'));
 
+  // All or nothing: a failure before the project exists leaves nothing behind; the card says why.
+  const failCard = () => page.evaluate(() => ({ shown: !document.getElementById('spOverlay').classList.contains('hidden') && !document.getElementById('spErr').classList.contains('hidden'),
+    title: document.getElementById('spTitle').textContent, text: document.getElementById('spErrText').textContent, retry: document.getElementById('spRetry').textContent,
+    sr: Object.keys(window.__SR || {}).length, att: (window.__ATTACH || []).length, pending: Object.keys(localStorage).filter(k => /service_pending/.test(k)).length }));
+  const waitFail = () => page.waitForFunction(() => !document.getElementById('spErr').classList.contains('hidden'), { timeout: 60000 }).catch(() => {});
+  // a. The function answers Error: the record, its PDF and the Deal PDF are removed.
+  await page.evaluate(() => { window.__EXEC = 'Error: Could not create Zoho Project.'; document.getElementById('createBtn').click(); });
+  await waitFail();
+  let fc = await failCard();
+  check(fc.shown && fc.title === 'Service project not created' && /Zoho Projects did not create the project: Could not create Zoho Project\. Nothing was created\.$/.test(fc.text) && fc.retry === 'Try again',
+    'function error: red card "Service project not created", reason shown: ' + fc.text);
+  check(fc.sr === 0 && fc.att === 0 && fc.pending === 0 && (await page.evaluate(() => (window.__DELETED || []).length)) === 1, 'function error: record, record PDF and Deal PDF removed (' + JSON.stringify(fc) + ')');
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'svc-fail-card.png') });
+  await page.keyboard.press('Escape'); await sleep(150);
+  const fft = await footer(page);
+  check(!fft.off && fft.btn === 'Create Service Project' && /Nothing was created/.test(fft.msg) && await page.evaluate(() => document.getElementById('spOverlay').classList.contains('hidden')),
+    'Escape closes the card; the reason stays in the footer and Create is on');
+  check(await page.evaluate(() => !!window.ZOHO && !window.__ZLOG.some(x => x[0] === 'popupClose')), 'Escape on the card does not close the pop-up');
+  // b. The Deal PDF fails: nothing made; Try again with a partial project answer: the card says not finished, record kept.
+  await page.evaluate(() => { window.__EXEC = undefined; window.__ATTACH_FAIL = 'Deals'; document.getElementById('createBtn').click(); });
+  await waitFail();
+  fc = await failCard();
+  check(fc.title === 'Service project not created' && /^The service sheet PDF was not saved: Upload refused\. Nothing was created\.$/.test(fc.text) && fc.sr === 0 && fc.att === 0,
+    'PDF failure: nothing created, record removed: ' + fc.text);
+  check(!(await page.evaluate(() => window.__ZLOG.some(x => x[0] === 'execute' && x[1] === 'create_handoff_tasks' && window.__EXEC_SEEN))), 'PDF failure: the project function never ran');
+  const execBefore = await page.evaluate(() => window.__ZLOG.filter(x => x[0] === 'execute' && x[1] === 'create_handoff_tasks').length);
+  await page.evaluate(() => { window.__ATTACH_FAIL = null; window.__EXEC = 'Warning: The project is in Zoho Projects, but 1 task(s) could not be created: [Service] Send Final Invoice.'; document.getElementById('spRetry').click(); });
+  await page.waitForFunction(() => /not finished/.test(document.getElementById('spTitle').textContent), { timeout: 60000 }).catch(() => {});
+  fc = await failCard();
+  check(fc.title === 'Service project not finished' && /^The project was created\. 1 task was not added: Send Final Invoice\. Create again finishes it; nothing is duplicated\.$/.test(fc.text) && fc.retry === 'Create again' && fc.sr === 1 && fc.att === 2 && fc.pending === 1,
+    'Try again ran Create; a partial project keeps the record and PDFs: ' + JSON.stringify(fc));
+  check((await page.evaluate(() => window.__ZLOG.filter(x => x[0] === 'execute' && x[1] === 'create_handoff_tasks').length)) === execBefore + 1, 'Try again called the function once');
+  await page.click('#spClose'); await sleep(150);
+  // c. No answer and the function never reached the project: nothing made (after following its progress).
+  await page.evaluate(() => { localStorage.removeItem(Object.keys(localStorage).find(k => /service_pending/.test(k))); window.__SR = {}; window.__ATTACH = []; window.__DELETED = [];
+    window.__EXEC = 'throw'; window.__PROG = { stage: 1, done: 0, total: 12 }; document.getElementById('createBtn').click(); });
+  await waitFail();
+  fc = await failCard();
+  check(fc.title === 'Service project not created' && /^Zoho Projects did not create the project: Timeout\. Nothing was created\.$/.test(fc.text) && fc.sr === 0 && fc.att === 0,
+    'no answer, stage 1 only: nothing created: ' + fc.text);
+  await page.click('#spClose'); await sleep(150);
+  await page.evaluate(() => { window.__EXEC = undefined; window.__PROG = null; window.__SR = {}; window.__ATTACH = []; window.__ATT_N = 0; window.__LAST_RECORD = null; });
+
   // Create
   await page.evaluate(() => { window.__LAST_PAYLOAD = null; document.getElementById('createBtn').click(); });
   await page.waitForFunction(() => /Created/.test(document.getElementById('createBtn').textContent), { timeout: 20000 }).catch(() => {});

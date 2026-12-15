@@ -139,7 +139,7 @@ test('the Service Requests record: every answer, the Deal links, empty ones left
     Object.keys(r).forEach(k => assert.ok(FIELDS.indexOf(k) !== -1, k));
     // The widget saves the record before the project and never creates a project without it.
     assert.ok(svc.indexOf("insertRequest(ServicePlan.record(") < svc.indexOf("payload.service_request_id = recId;"));
-    assert.ok(/No project was created\./.test(svc));
+    assert.ok(/Nothing was created\./.test(svc) && /const undo = async/.test(svc));
 });
 
 test('the function links the Service Requests record; fill_service_from_deal fills only empty fields', () => {

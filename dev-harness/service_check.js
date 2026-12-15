@@ -47,7 +47,9 @@ const FULL = { reportedBy: 'Builder', urgency: 'Urgent', access: 'Lockbox 4412. 
 const REQ = { reportedBy: 'Customer' };
 const create = async (page) => {
   await page.evaluate(() => { window.__LAST_PAYLOAD = null; document.getElementById('createBtn').click(); });
-  await sleep(1500);
+  await page.waitForFunction(() => /Created/.test(document.getElementById('createBtn').textContent) && document.getElementById('spOverlay').classList.contains('hidden')
+    || !document.getElementById('spErr').classList.contains('hidden'), { timeout: 30000 }).catch(() => {});
+  await sleep(300);
   return page.evaluate(() => ({ p: window.__LAST_PAYLOAD, rec: window.__LAST_RECORD || null, msg: document.getElementById('ftrMsg').textContent,
     links: { request: !!document.getElementById('openRequest'), project: (document.querySelector('#ftrMsg a.ftr-link') || {}).href || '' } }));
 };
@@ -155,7 +157,7 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   await fill(page, { reportedBy: 'Customer', billing: 'Charge', work: 'Fix.', materials: 'No', crew: '1', hours: '1' });
   await pickDate(page, 'svcDate', '2026-12-23');
   r = await create(page);
-  check(!r.p && /Zoho CRM rejected the Billing field\./.test(r.msg) && /No project was created/.test(r.msg), 'record insert fails: no project, "' + r.msg + '"');
+  check(!r.p && /Zoho CRM rejected the Billing field\./.test(r.msg) && /Nothing was created\./.test(r.msg), 'record insert fails: no project, "' + r.msg + '"');
   await browser.close();
 
   // Shape: the same task keys and types as a live Handoff payload, lists, hours, names.

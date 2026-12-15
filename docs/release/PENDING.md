@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 112 | 2026-12-15 | Service form: all or nothing on Create (widget) | Improvement | Jeff: if Create fails, nothing should be made, the error shows on screen and it can be tried again. Until the project exists, any failure (the Service Request record, the PDF sheet, the project function answering Error, or no answer while the function never reached the project) removes what was made: the Service Request record with its PDF and the PDF on the Deal. The progress card turns red: "Service project not created", the reason, "Nothing was created.", with Try again and Close (Escape closes the card, not the pop-up). If Zoho gives no answer, the form follows the function's progress for up to 3 minutes before deciding. A project that exists but was not finished shows "Service project not finished" with Create again, which completes it without duplicates. | (this commit) |
 
 ## Workflow (no change to the live product)
 

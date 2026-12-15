@@ -245,6 +245,16 @@
         @keyframes spPulse { 50% { box-shadow: 0 0 0 7px rgba(31,111,235,.08); } }
         .sp-count { margin-left: auto; font-size: 12px; color: var(--c-text-3); font-weight: 500; font-variant-numeric: tabular-nums; }
         .sp-foot { margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--c-line); font-size: 11.5px; color: var(--c-text-3); }
+        .sp-err { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--c-line); }
+        .sp-err.hidden, .sp-foot.hidden { display: none; }
+        .sp-err-text { margin: 0; font-size: 13px; line-height: 1.45; color: var(--c-text); }
+        .sp-err-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+        .sp-card.failed .sp-pct { color: var(--c-bad); }
+        .sp-card.failed #spTime { visibility: hidden; }
+        .sp-card.failed .sp-fill { background: var(--c-bad); }
+        .sp-card.failed .sp-fill::after, .sp-card.failed .sp-step.now .sp-dot { animation: none; }
+        .sp-card.failed .sp-step.now { color: var(--c-bad); }
+        .sp-card.failed .sp-step.now .sp-dot { border-color: var(--c-bad); box-shadow: none; }
         @media (prefers-reduced-motion: reduce) { .sp-fill::after, .sp-step.now .sp-dot { animation: none; } }
         .cfm-wrap { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(15,23,42,.35); }
         .cfm { width: min(360px, calc(100vw - 32px)); padding: 18px; border-radius: 10px; background: var(--c-bg); box-shadow: var(--c-shadow); }
@@ -422,7 +432,11 @@
         <div class="sp-track"><div class="sp-fill" id="spFill"></div></div>
         <div class="sp-meta"><span class="sp-now" id="spNow">Starting</span><span id="spTime"></span></div>
         <div class="sp-steps" id="spSteps"></div>
-        <div class="sp-foot">Keep this window open until the service project is created.</div>
+        <div class="sp-foot" id="spFoot">Keep this window open until the service project is created.</div>
+        <div class="sp-err hidden" id="spErr" role="alert">
+            <p class="sp-err-text" id="spErrText"></p>
+            <div class="sp-err-actions"><button type="button" class="btn-secondary" id="spClose">Close</button><button type="button" class="btn-primary" id="spRetry">Try again</button></div>
+        </div>
     </div>
 </div>
 
@@ -2148,6 +2162,47 @@
                     clearInterval(timer); timer = setInterval(poll, 1000);
                 }
             },
+            // The function's last reported stage (0 = no report yet; 2 and up = the project exists).
+            stage: () => fn ? fn.stage : 0,
+            // When Zoho gives no answer the function may still be running: follow its progress until it
+            // reports done or stops moving for 25 s (at most 3 minutes). Returns the last stage.
+            watch: async () => {
+                const t0 = Date.now(); let last = -1, since = Date.now();
+                while (Date.now() - t0 < 180000) {
+                    await poll();
+                    const k = fn ? fn.stage * 1000 + fn.done : 0;
+                    if (fn && fn.stage >= 8) break;
+                    if (k !== last) { last = k; since = Date.now(); } else if (Date.now() - since > 25000) break;
+                    await new Promise(r => setTimeout(r, 1500));
+                }
+                return fn ? fn.stage : 0;
+            },
+            // A failure: the card stays open in red with the reason; Try again or Close.
+            fail: (title, text, retryLabel) => new Promise(resolve => {
+                clearInterval(timer); clearInterval(creep);
+                const card = $('spOverlay').querySelector('.sp-card');
+                card.classList.add('failed');
+                $('spTitle').textContent = title;
+                $('spNow').textContent = 'Stopped';
+                $('spErrText').textContent = text;
+                $('spRetry').textContent = retryLabel || 'Try again';
+                $('spFoot').classList.add('hidden');
+                $('spErr').classList.remove('hidden');
+                $('spOverlay').classList.remove('hidden');
+                const done = (v) => {
+                    document.removeEventListener('keydown', onKey, true);
+                    $('spRetry').onclick = $('spClose').onclick = null;
+                    card.classList.remove('failed');
+                    $('spErr').classList.add('hidden'); $('spFoot').classList.remove('hidden');
+                    $('spOverlay').classList.add('hidden');
+                    resolve(v);
+                };
+                const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done('close'); } };
+                document.addEventListener('keydown', onKey, true);
+                $('spRetry').onclick = () => done('retry');
+                $('spClose').onclick = () => done('close');
+                $('spRetry').focus();
+            }),
             finish: (ok) => new Promise(resolve => {
                 clearInterval(timer); clearInterval(creep);
                 if (!ok) { $('spOverlay').classList.add('hidden'); return resolve(); }
@@ -2170,7 +2225,29 @@
         btn.innerHTML = '<span class="spin" aria-hidden="true"></span>Creating';
         msg.className = 'ftr-msg'; msg.dataset.result = '1';
         let ok = false, warn = false, sheetFailed = false, text = '', recId = p0 && p0.name === payload.project_name ? (p0.recordId || '') : '';
-        // 1. The Service Request record. No record, no project.
+        // All or nothing (Jeff, Dec 15 2026): until the project exists, anything that fails is undone (the
+        // Service Request record with its PDF, and the PDF on the Deal), so nothing is left behind and Create
+        // starts clean. Once the project exists, Create again finishes it in place.
+        let fresh = !recId, dealAtt = '', fname = sheetName(payload.project_name), noProject = false;
+        const undo = async () => {
+            const left = [];
+            if (fresh && dealAtt) {
+                try { await ZOHO.CRM.CONNECTION.invoke('zcrm', { url: 'https://www.zohoapis.com/crm/v7/Deals/' + dealId + '/Attachments/' + dealAtt, method: 'DELETE' }); }
+                catch (e) { console.warn('[service] undo deal pdf', e); left.push('the PDF ' + fname + ' on the Deal'); }
+            }
+            if (fresh && recId) {
+                try {
+                    const r = await ZOHO.CRM.API.deleteRecord({ Entity: 'Service_Requests', RecordID: recId });
+                    const row = r && r.data && r.data[0];
+                    if (row && row.code && String(row.code).toUpperCase() !== 'SUCCESS') throw new Error(row.message || row.code);
+                } catch (e) { console.warn('[service] undo record', e); left.push('the Service Request ' + payload.project_name); }
+            }
+            if (fresh) { recId = ''; try { localStorage.removeItem(pendingKey()); } catch (e) {} }
+            return left.length ? ' Delete ' + left.join(' and ') + ' before trying again.' : '';
+        };
+        const attId = (r) => { const row = r && r.data && r.data[0]; return row && row.details && row.details.id ? String(row.details.id) : ''; };
+        // 1. The Service Request record and its PDF sheet (on the record and on the Deal, which the
+        //    function copies into the project's Documents).
         if (!recId) {
             msg.textContent = 'Saving the service request.';
             Progress.start(payload.project_name);
@@ -2180,22 +2257,32 @@
                     accountId: dealAccountId, ownerId: dealOwnerId, reportedIso: dates.reported.get(), origInstallIso: dates.origInstall.get(),
                     dateIso: dates.svcDate.get() }));
                 savePending({ name: payload.project_name, recordId: recId });
-                msg.textContent = 'Saving the service sheet.';
-                Progress.step('sheet');
-                try {
-                    const pdf = await sheetPdf();
-                    const fname = sheetName(payload.project_name);
-                    await ZOHO.CRM.API.attachFile({ Entity: 'Service_Requests', RecordID: recId, File: { Name: fname, Content: pdf } });
-                    await ZOHO.CRM.API.attachFile({ Entity: 'Deals', RecordID: dealId, File: { Name: fname, Content: pdf } });
-                } catch (ePdf) { sheetFailed = true; console.warn('[service] sheet pdf', ePdf); }
             } catch (e) {
                 const why = zohoText(e);
                 text = (e && e.field ? 'Zoho CRM rejected the ' + e.field + ' field.'
                     : e && e.noAnswer ? 'Zoho CRM did not answer.'
-                    : 'Zoho CRM did not save the service request' + (why ? ': ' + why : '') + '.') + ' No project was created.';
+                    : 'Zoho CRM did not save the service request' + (why ? ': ' + why : '') + '.');
+                noProject = true;
+            }
+            if (recId) {
+                msg.textContent = 'Saving the service sheet.';
+                Progress.step('sheet');
+                try {
+                    const pdf = await sheetPdf();
+                    const a1 = await ZOHO.CRM.API.attachFile({ Entity: 'Service_Requests', RecordID: recId, File: { Name: fname, Content: pdf } });
+                    if (!attId(a1)) throw new Error('the Service Request did not take the PDF');
+                    const a2 = await ZOHO.CRM.API.attachFile({ Entity: 'Deals', RecordID: dealId, File: { Name: fname, Content: pdf } });
+                    dealAtt = attId(a2);
+                    if (!dealAtt) throw new Error('the Deal did not take the PDF');
+                } catch (ePdf) {
+                    console.warn('[service] sheet pdf', ePdf);
+                    const why = zohoText(ePdf);
+                    text = 'The service sheet PDF was not saved' + (why ? ': ' + why : '') + '.';
+                    noProject = true;
+                }
             }
         }
-        // A retry: the saved record gets the current answers before the project is made.
+        // A retry of a project that exists but was not finished: the saved record gets the current answers.
         else {
             msg.textContent = 'Updating the service request.';
             Progress.start(payload.project_name);
@@ -2208,33 +2295,60 @@
             } catch (e) { console.warn('[service] update request', e); }
         }
         // 2. The project, linked back to the record.
-        if (recId) {
+        if (recId && !noProject) {
             payload.service_request_id = recId;
             msg.textContent = 'Creating ' + payload.project_name + ' in Zoho Projects.';
             await Progress.step('project');
+            let res = null, out = '', lost = false;
             try {
-                const res = await ZOHO.CRM.FUNCTIONS.execute('create_handoff_tasks', { arguments: JSON.stringify({ dealId: dealId, payload: JSON.stringify(payload) }) });
-                const out = res && res.details && typeof res.details.output === 'string' ? res.details.output : '';
-                if (res && res.code && String(res.code).toUpperCase() !== 'SUCCESS') { const why = zohoText(res.message); text = 'Zoho Projects did not create the project' + (why ? ': ' + why : '') + '.'; }
-                else if (/^Error/.test(out)) { const why = zohoText(out); text = 'Zoho Projects did not create the project' + (why ? ': ' + why : '') + '.'; }
-                else if (/^Warning/.test(out)) {
-                    warn = true;
-                    const m = /(\d+) task\(s\) could not be created: (.*?)\.(?= (?:Milestones|Documents|Notes|Service request|Kick-off)|$)/.exec(out);
-                    if (m) {
-                        const names = m[2].split(';').map(x => x.replace(/^\s*\[[^\]]*\]\s*/, '').trim()).filter(Boolean);
-                        const n = +m[1];
-                        text = 'The project was created. ' + n + (n === 1 ? ' task was' : ' tasks were') + ' not added' + (names.length ? ': ' + names.join(', ') : '') + '. Create again to add ' + (n === 1 ? 'it' : 'them') + '.';
-                    } else text = 'The project was created, but not every part was added. Create again to finish it.';
-                }
-                else ok = true;
-            } catch (e) { const why = zohoText(e); text = 'Zoho did not respond' + (why ? ': ' + why : '') + '.'; }
-            if (!ok && !warn) text += ' The service request is saved. Create again to finish the project.';
+                res = await ZOHO.CRM.FUNCTIONS.execute('create_handoff_tasks', { arguments: JSON.stringify({ dealId: dealId, payload: JSON.stringify(payload) }) });
+                out = res && res.details && typeof res.details.output === 'string' ? res.details.output : '';
+            } catch (e) { lost = true; text = zohoText(e); }
+            if (!lost && res && res.code && String(res.code).toUpperCase() !== 'SUCCESS') { lost = true; text = zohoText(res.message); }
+            if (lost) {
+                // No answer: the function may still be at work. Follow its progress before deciding.
+                msg.textContent = 'Zoho did not answer. Checking whether the project was created.';
+                const stage = await Progress.watch();
+                if (stage >= 8) { ok = true; text = ''; }
+                else if (stage >= 2) { warn = true; text = 'The project was created, but Zoho stopped before it was finished' + (text ? ' (' + text + ')' : '') + '.'; }
+                else { text = 'Zoho Projects did not create the project' + (text ? ': ' + text : '') + '.'; noProject = true; }
+            }
+            else if (/^Error/.test(out)) { const why = zohoText(out); text = 'Zoho Projects did not create the project' + (why ? ': ' + why : '') + '.'; noProject = true; }
+            else if (/^Warning/.test(out)) {
+                warn = true;
+                const m = /(\d+) task\(s\) could not be created: (.*?)\.(?= (?:Milestones|Documents|Notes|Service request|Kick-off)|$)/.exec(out);
+                if (m) {
+                    const names = m[2].split(';').map(x => x.replace(/^\s*\[[^\]]*\]\s*/, '').trim()).filter(Boolean);
+                    const n = +m[1];
+                    text = 'The project was created. ' + n + (n === 1 ? ' task was' : ' tasks were') + ' not added' + (names.length ? ': ' + names.join(', ') : '') + '.';
+                } else text = 'The project was created, but not every part was added.';
+            }
+            else ok = true;
         }
-        await Progress.finish(ok);
+        if (!ok) {
+            let title, retry;
+            if (noProject) {
+                text += ' Nothing was created.' + await undo();
+                title = 'Service project not created'; retry = 'Try again';
+            } else {
+                text += ' Create again finishes it; nothing is duplicated.';
+                title = 'Service project not finished'; retry = 'Create again';
+            }
+            msg.className = 'ftr-msg ' + (noProject ? 'bad' : 'warn');
+            msg.textContent = text;
+            const choice = await Progress.fail(title, text, retry);
+            busy = false;
+            btn.classList.remove('busy');
+            btn.innerHTML = 'Create Service Project';
+            btn.disabled = false;
+            if (choice === 'retry') setTimeout(() => btn.click(), 0); else btn.focus();
+            return;
+        }
+        await Progress.finish(true);
         busy = false;
         btn.classList.remove('busy');
-        btn.innerHTML = ok ? 'Created' : 'Create Service Project';
-        if (ok) {
+        btn.innerHTML = 'Created';
+        {
             try { localStorage.removeItem(pendingKey()); } catch (e) {}
             clearDraft(); draftDirty = false;
             (existingProjects = existingProjects || []).push(payload.project_name);
@@ -2242,10 +2356,6 @@
             btn.disabled = true;
             await showDone(payload.project_name, recId, sheetFailed);
             refresh();
-        } else {
-            msg.className = 'ftr-msg ' + (warn ? 'warn' : 'bad');
-            msg.textContent = text;
-            btn.disabled = false;
         }
     });
 
