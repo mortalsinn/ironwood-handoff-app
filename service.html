@@ -2425,8 +2425,21 @@
         } catch (e) { console.warn('[service] zcrm read failed', e); }
         return null;
     };
+    // The pop-up takes a size that suits the screen it opens on (Jeff, Dec 15 2026): as tall as the
+    // screen allows, and wide enough for the form without empty margins.
+    const fitWindow = () => {
+        try {
+            const aw = (window.screen && window.screen.availWidth) || 1280, ah = (window.screen && window.screen.availHeight) || 800;
+            const w = Math.round(Math.max(560, Math.min(860, aw - 40))), h = Math.round(Math.max(560, Math.min(1040, ah - 110)));
+            if (ZOHO.CRM.UI && ZOHO.CRM.UI.Resize) ZOHO.CRM.UI.Resize({ width: w, height: h });
+        } catch (e) { console.warn('[service] resize', e); }
+    };
     const boot = async (data) => {
-        dealId = (data && ((data.EntityId && data.EntityId[0]) || data.recordId)) || '';
+        // From the Deal's button: EntityId. From the "Create Service Project" command (keyboard shortcut):
+        // the Deal id the command passes as data.dealId.
+        const passed = data && data.data && typeof data.data === 'object' ? data.data : {};
+        dealId = String((data && ((data.EntityId && data.EntityId[0]) || data.recordId)) || passed.dealId || '');
+        fitWindow();
         booted = true;
         refresh();
         try {

@@ -364,3 +364,9 @@ test('accounting: a heads-up at Create for a charged service, Ready to invoice w
     // No null assignments and no doubled regex backslashes in the sync.
     assert.equal(/= null;/.test(sync), false);
 });
+
+test('the pop-up sizes itself to the screen; the shortcut command passes the Deal id', () => {
+    assert.ok(/const fitWindow = \(\) => \{[\s\S]*?ZOHO\.CRM\.UI\.Resize\(\{ width: w, height: h \}\)/.test(svc));
+    assert.ok(/Math\.max\(560, Math\.min\(860, aw - 40\)\)/.test(svc) && /Math\.max\(560, Math\.min\(1040, ah - 110\)\)/.test(svc));
+    assert.ok(/passed\.dealId/.test(svc) && /fitWindow\(\);/.test(svc));
+});

@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 115 | 2026-12-15 | Service form: fits the screen; keyboard shortcut (widget + CRM command) | Improvement | Jeff: the pop-up sizes itself to the screen it opens on (as tall as the screen allows, up to 1040 px; 860 px wide, less on a small screen). A CRM Client Script Command "Create Service Project" opens the form for the Deal on screen, from the Command Palette (C C) or a personal keyboard shortcut (Setup > Personal Settings > Accessibility); the form reads the Deal id the command passes. | (this commit) |
 
 ## Workflow (no change to the live product)
 
