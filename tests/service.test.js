@@ -272,6 +272,10 @@ test('when each task runs: the work on the service date at its own hours, never 
     r = run({ date: '2026-12-19', now: Date.UTC(2026, 11, 18, 20, 0) });
     assert.equal(dt(r.at('Perform Service Work').start), 'Mon, Dec 21, 8:00 AM');
     assert.ok(/Perform Service Work is on Mon, Dec 21/.test(r.w.fit[1]), r.w.fit[1]);
+    // Saturday seen Friday 9 AM with 2 days of materials: the weekend note says where the work really goes.
+    r = run({ date: '2026-12-19', now: Date.UTC(2026, 11, 18, 15, 0), materials: 'Yes', materialFrom: 'Wood shop', materialList: 'oak' });
+    assert.ok(/^Sat, Dec 19 is a weekend\. Perform Service Work moves to /.test(r.w.fit[1]) && /Order\/Manufacture Materials needs 2 working days first\.$/.test(r.w.fit[1]), r.w.fit[1]);
+    assert.ok(r.w.fit[1].indexOf(dt(r.at('Perform Service Work').start)) !== -1, r.w.fit[1]);
     // Seen Friday at 9 AM: it still fits on the Friday.
     r = run({ date: '2026-12-19', now: Date.UTC(2026, 11, 18, 15, 0) });
     assert.equal(dt(r.at('Perform Service Work').start), 'Fri, Dec 18, 9:00 AM');

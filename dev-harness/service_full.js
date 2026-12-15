@@ -253,7 +253,7 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
     && /Estimate: EST-003518, \$7,261\.44 \(Draft\)/.test(p.project_description || ''), 'estimate linked on the record and in the description');
   const att = await page.evaluate(() => window.__ATTACH || []);
   check(att.length === 2 && att[0].Entity === 'Service_Requests' && att[0].RecordID === rec.id && att[1].Entity === 'Deals' && att[1].RecordID === '9001'
-    && att.every(a => a.Name === 'SERVICE - Madison Vercammen - STAIR & RAIL - 12 Test St SW.pdf' && a.type === 'application/pdf' && a.size > 20000), 'service sheet PDF attached to the Service Request and the Deal: ' + JSON.stringify(att));
+    && att.every(a => a.Name === 'SERVICE - Madison Vercammen - STAIR & RAIL - 12 Test St SW.pdf' && a.type === 'application/pdf' && a.size > 20000 && a.size < 3000000), 'service sheet PDF attached to the Service Request and the Deal: ' + JSON.stringify(att));
   check(!/not attached/.test(res.msg), 'no sheet warning');
   const pdfB64 = await page.evaluate(() => window.__LAST_PDF_B64 || '');
   if (pdfB64) { const pf = path.join(tmp, 'sheet.pdf'); fs.writeFileSync(pf, Buffer.from(pdfB64, 'base64'));

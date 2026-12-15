@@ -2346,7 +2346,7 @@ if(acctDue)
 	}
 	else
 	{
-		docNote = docNote + " Accounting: FAILED, Accounting Notice Sent not saved.";
+		docNote = docNote + " Accounting: not notified; Accounting Notice Sent could not be saved.";
 	}
 }
 msNote = msNote + docNote + groupNote;

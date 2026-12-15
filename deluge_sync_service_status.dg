@@ -144,7 +144,7 @@ void schedule.sync_service_status()
 									rows.add({"k":"Estimate","v":if(estText == "","None linked",estText)});
 									rows.add({"k":"Billing notes","v":ifnull(rec.get("Billing_Notes"),"")});
 									nSubject = "Ready to invoice: " + nName;
-									body = "<p>The service work is marked done in Zoho Projects. The job is ready to invoice.</p><table style=\"border-collapse:collapse;font-size:14px\">";
+									body = "<p>" + if(workDone,"The service work is marked done in Zoho Projects.","The service request is marked Done in Zoho CRM.") + " The job is ready to invoice.</p><table style=\"border-collapse:collapse;font-size:14px\">";
 									for each  r in rows
 									{
 										v = r.get("v").toString().trim();

@@ -1344,7 +1344,7 @@
                         const beforeOpen = S.nextWorkStart(Math.floor(before / 1440) * 1440);
                         dayStart = before - Math.max(beforeOpen, startNow) >= need ? beforeOpen : S.nextWorkStart(d * 1440);
                         const why = S.holidayOfIso(f.date) || 'a weekend';
-                        fit = ['warn', dayText(d * 1440) + ' is ' + why + '. Perform Service Work is on ' + dayText(dayStart) + '.'];
+                        fit = ['warn', dayText(d * 1440) + ' is ' + why + '. Perform Service Work is on ' + dayText(dayStart) + '.', 'weekend'];
                     }
                 }
                 let cur = startNow;
@@ -1361,16 +1361,17 @@
                                 s0 = cur; if (e0 < s0) e0 = s0;
                                 const have = S.workBetween(s0, e0);
                                 const mt = 'Order/Manufacture Materials has ' + (have ? S.fmt.duration(have) : 'no time') + ' before the service date (' + r.amount + ' days planned).';
-                                if (!fit || fit[0] === 'ok') fit = ['warn', mt]; else if (fit[0] === 'warn') fit = ['warn', fit[1] + ' ' + mt];
+                                if (!fit || fit[0] === 'ok') fit = ['warn', mt]; else if (fit[0] === 'warn') fit = ['warn', fit[1] + ' ' + mt, fit[2]];
                             }
                         } else { s0 = cur; e0 = S.advanceDays(s0, r.amount); kept = r.amount; }
                     } else if (r.name === 'Perform Service Work') {
                         s0 = dayStart != null ? Math.max(dayStart, cur) : cur;
                         s0 = S.nextWorkStart(s0);
                         e0 = S.advance(s0, Math.round(r.amount * 60));
-                        if (dayStart != null && Math.floor(s0 / 1440) !== Math.floor(dayStart / 1440) && (!fit || fit[0] === 'ok')) {
+                        if (dayStart != null && Math.floor(s0 / 1440) !== Math.floor(dayStart / 1440) && (!fit || fit[0] === 'ok' || fit[2] === 'weekend')) {
                             const mat = rows.find(x => x.name === 'Order/Manufacture Materials');
-                            fit = ['warn', 'Perform Service Work moves to ' + S.fmt.dayTime(s0) + (mat
+                            const lead = fit && fit[2] === 'weekend' ? dayText(Math.floor(S.dayOfIso(f.date)) * 1440) + ' is ' + (S.holidayOfIso(f.date) || 'a weekend') + '. ' : '';
+                            fit = ['warn', lead + 'Perform Service Work moves to ' + S.fmt.dayTime(s0) + (mat
                                 ? ': Order/Manufacture Materials needs ' + mat.amount + ' working ' + (mat.amount === 1 ? 'day' : 'days') + ' first.'
                                 : ': no working time is left on ' + dayText(dayStart) + '.')];
                         }
@@ -2143,7 +2144,7 @@
         // Wider lines are shorter, so the largest scale that fits is found by halving the range.
         const fits = (sc) => sheetHeight(PAGE_W_IN / sc) * sc <= PAGE_H_PX;
         let lo = PAGE_H_PX / h, hi = 1;
-        if (!fits(lo)) lo = Math.max(0.2, lo * 0.9);
+        for (let i = 0; i < 12 && !fits(lo) && lo > 0.2; i++) lo *= 0.9;
         for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
         return { scale: lo, widthIn: PAGE_W_IN / lo };
     };
@@ -2181,7 +2182,7 @@
             sheet.appendChild(doc);
         }
         return html2pdf().set({ margin: 0.4, image: { type: 'png' }, html2canvas: { scale: 3, backgroundColor: '#ffffff' },
-                                jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }, pagebreak: { mode: ['avoid-all'] } })
+                                jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait', compress: true }, pagebreak: { mode: ['avoid-all'] } })
             .from(sheet).outputPdf('blob');
     };
     const sheetName = (projectName) => String(projectName || 'Service request').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
@@ -2282,7 +2283,7 @@
                 if (mode === 'undone') {
                     $('spSteps').querySelectorAll('.sp-step').forEach(x => x.classList.remove('done', 'now'));
                     shown = 0; $('spFill').style.width = '0%'; $('spPct').innerHTML = '0<small>%</small>';
-                } else if (mode === 'partial' && (!fn || fn.stage < 2)) draw(2, '');
+                } else if (mode === 'partial' && (!fn || fn.stage < 2)) draw(5, '');
                 $('spTitle').textContent = title;
                 $('spNow').textContent = 'Stopped';
                 $('spErrText').textContent = text;
