@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 96 | 2026-12-15 | Service schedule: materials and follow-up lengths (widget) | Fix | Jeff's test: a metal spindle showed "8 days 3 h" to order (the whole wait from today to the service). Order/Manufacture Materials is now its planned 2 working days, finishing at the close of the working day before the service (from today only when the date is too close, with a warning). Follow Up with Customer takes the next whole working day after the work, and the invoice comes after it, all on the quarter hour; hours tasks show in hours (12 h, not 1 day 3 h). | |
 
 ## Workflow (no change to the live product)
 

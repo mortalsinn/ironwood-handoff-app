@@ -106,7 +106,12 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   let rows = await planRows(page);
   const work = rows.find(r => /Perform Service Work/.test(r.name));
   check(work && work.len === '4 h' && /Wed, Dec 30, 8:00 AM to Wed, Dec 30, 12:00 PM/.test(work.when), 'Perform Service Work is 4 h on Dec 30: ' + (work && work.len + ' ' + work.when));
-  check(rows.every(r => !/days/.test(r.len) || /Materials/.test(r.name)), 'no task stretched to days except the materials lead time: ' + rows.map(r => r.name + ' ' + r.len).join(' | '));
+  const lens = rows.map(r => r.len);
+  check(JSON.stringify(lens) === '["2 days","4 h","1 day","2 h"]', 'every task at its own length (materials 2 days, work 4 h, follow-up 1 day, invoice 2 h): ' + rows.map(r => r.name + ' ' + r.len).join(' | '));
+  const mat = rows[0].when, fu = rows[2].when;
+  check(/Thu, Dec 24, 8:00 AM to Tue, Dec 29, 5:00 PM/.test(mat), 'materials finish the working day before the service: ' + mat);
+  check(/Thu, Dec 31, 8:00 AM to Thu, Dec 31, 5:00 PM/.test(fu), 'follow-up the next whole working day: ' + fu);
+  check(rows.every(r => !/:\d[1-46-9] [AP]M|:[0-5][1-46-9] [AP]M/.test(r.when) && !/:(0[1-9]|1[0-46-9]|2[0-46-9]|3[1-46-9]|4[0-46-9]|5[0-9]) [AP]M/.test(r.when)), 'every time on the quarter hour');
   check(JSON.stringify(rows.map(r => r.name.replace(/ \(.*/, ''))) === '["Order/Manufacture Materials","Perform Service Work","Follow Up with Customer","Send Final Invoice"]', 'tasks: ' + rows.map(r => r.name).join(' | '));
   const fit = await page.evaluate(() => document.getElementById('planFit').textContent);
   check(/Perform Service Work: Wed, Dec 30, 8:00 AM to 12:00 PM/.test(fit), 'plan states the service time: ' + fit);

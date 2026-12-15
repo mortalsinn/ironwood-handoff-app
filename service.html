@@ -1157,10 +1157,11 @@
                 return { tom: ['thomas', 'tom'], jeffery: ['jeffery', 'jeffrey'], joel: ['joel'] }[who];
             },
             // When each task runs, on the working calendar (S = the Handoff scheduler, minutes of local time).
-            //   Order/Manufacture Materials: from now to the close of the working day before the service.
+            //   Order/Manufacture Materials: its planned working days, ending at the close of the working day
+            //   before the service (from now when the date is too close).
             //   Perform Service Work: the estimated hours, from the opening of the service date (a weekend
             //   or holiday: the working day before). It never stretches to fill time.
-            //   Follow Up with Customer, Send Final Invoice: after the work, at their own length.
+            //   Follow Up with Customer: the next whole working day after the work. Send Final Invoice: after it.
             // fit: ['ok'|'warn'|'bad', message]. 'bad' (a date in the past) stops Create.
             when: (f, rows, nowMs, S) => {
                 const now = S.wallNow(nowMs);
@@ -1182,13 +1183,18 @@
                 const times = rows.map(r => {
                     let s0, e0, kept = 0;
                     if (r.name === 'Order/Manufacture Materials') {
-                        s0 = cur;
-                        if (dayStart != null && dayStart > s0) {
+                        // Its planned working days, finishing at the close of the working day before the
+                        // service (Jeff, Dec 15 2026: not the whole wait from today). Too close: from now.
+                        if (dayStart != null && dayStart > cur) {
                             e0 = S.prevWorkEnd(dayStart);
-                            if (e0 <= s0) e0 = s0;
-                            const have = S.workBetween(s0, e0), planned = r.amount * (S.config.plannedHoursPerDay || 9) * 60;
-                            if (have < planned && (!fit || fit[0] === 'ok')) fit = ['warn', 'Order/Manufacture Materials has ' + (have ? S.fmt.duration(have) : 'no time') + ' before the service date (' + r.amount + ' days planned).'];
-                        } else { e0 = S.advanceDays(s0, r.amount); kept = r.amount; }
+                            s0 = S.retreatDays(e0, r.amount);
+                            if (s0 >= cur && e0 > s0) kept = r.amount;
+                            else {
+                                s0 = cur; if (e0 < s0) e0 = s0;
+                                const have = S.workBetween(s0, e0);
+                                if (!fit || fit[0] === 'ok') fit = ['warn', 'Order/Manufacture Materials has ' + (have ? S.fmt.duration(have) : 'no time') + ' before the service date (' + r.amount + ' days planned).'];
+                            }
+                        } else { s0 = cur; e0 = S.advanceDays(s0, r.amount); kept = r.amount; }
                     } else if (r.name === 'Perform Service Work') {
                         s0 = dayStart != null ? Math.max(dayStart, cur) : cur;
                         s0 = S.nextWorkStart(s0);
@@ -1196,14 +1202,23 @@
                         if (dayStart != null && Math.floor(s0 / 1440) !== Math.floor(dayStart / 1440) && (!fit || fit[0] === 'ok'))
                             fit = ['warn', 'Perform Service Work starts ' + S.fmt.dayTime(s0) + '.'];
                     } else {
-                        s0 = S.nextWorkStart(cur);
-                        if (r.unit === 'days') { e0 = S.advanceDays(s0, r.amount); kept = r.amount; } else e0 = S.advance(s0, Math.round(r.amount * 60));
+                        // After the work: a day task takes the next whole working day(s), from opening;
+                        // an hours task starts on the quarter hour.
+                        s0 = S.nextWorkStart(Math.ceil(cur / 15) * 15);
+                        if (r.unit === 'days') {
+                            const open = S.nextWorkStart(Math.floor(s0 / 1440) * 1440);
+                            if (s0 > open) s0 = S.nextWorkStart((Math.floor(s0 / 1440) + 1) * 1440);
+                            e0 = S.advanceDays(s0, r.amount); kept = r.amount;
+                        } else e0 = S.advance(s0, Math.round(r.amount * 60));
                     }
                     cur = e0;
                     return { start: s0, end: e0, minutes: S.workBetween(s0, e0), keptDays: kept };
                 });
                 const wi = rows.findIndex(r => r.name === 'Perform Service Work');
-                if (f.date && !fit && wi !== -1) fit = ['ok', 'Perform Service Work: ' + S.fmt.dayTime(times[wi].start) + ' to ' + S.fmt.time(times[wi].end) + '.'];
+                if (f.date && !fit && wi !== -1) {
+                    const sameDay = Math.floor(times[wi].start / 1440) === Math.floor(times[wi].end / 1440);
+                    fit = ['ok', 'Perform Service Work: ' + S.fmt.dayTime(times[wi].start) + ' to ' + (sameDay ? S.fmt.time(times[wi].end) : S.fmt.dayTime(times[wi].end)) + '.'];
+                }
                 return { times: times, fit: fit };
             },
             // "Other" answers carry what was typed: "Other (Loft landing)". The keys are the choice groups.
@@ -1495,7 +1510,9 @@
 
     // ---- Preview ----
     // The length shown is the scheduled length, so it agrees with the dates beside it.
-    const lenText = (r) => r.unit === 'days' && r.t.keptDays ? r.t.keptDays + (r.t.keptDays === 1 ? ' day' : ' days') : S.fmt.duration(Math.round(r.t.minutes));
+    // Hours tasks in hours ("12 h", never "1 day 3 h"); day tasks in days.
+    const lenText = (r) => r.unit === 'hrs' ? S.fmt.minutes(Math.round(r.t.minutes))
+        : r.t.keptDays ? r.t.keptDays + (r.t.keptDays === 1 ? ' day' : ' days') : S.fmt.duration(Math.round(r.t.minutes));
     const OWNER_IDS = ['ownService', 'ownInvoice'];
     const stateKey = () => JSON.stringify([readForm(), OWNER_IDS.map(id => $(id).value)]);
     // After a create: the button stays "Created" and the plan keeps the created name until an answer changes.

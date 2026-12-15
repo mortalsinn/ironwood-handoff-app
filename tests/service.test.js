@@ -226,10 +226,13 @@ test('when each task runs: the work on the service date at its own hours, never 
     assert.equal(r.at('Perform Service Work').minutes, 240);
     assert.equal(r.w.fit[0], 'ok');
     assert.ok(r.at('Follow Up with Customer').start >= r.at('Perform Service Work').end);
+    assert.equal(dt(r.at('Follow Up with Customer').start), 'Thu, Dec 31, 8:00 AM');       // the next whole working day
+    assert.equal(dt(r.at('Follow Up with Customer').end), 'Thu, Dec 31, 5:00 PM');
     // Hours over a working day carry into the next day, still exact.
     r = run({ date: '2026-12-30', hours: '12' });
     assert.equal(r.at('Perform Service Work').minutes, 720);
     assert.equal(dt(r.at('Perform Service Work').end), 'Thu, Dec 31, 11:00 AM');
+    assert.ok(/to Thu, Dec 31, 11:00 AM\./.test(r.w.fit[1]), r.w.fit[1]);
     // A weekend: the working day before, said plainly.
     r = run({ date: '2026-12-19' });
     assert.equal(dt(r.at('Perform Service Work').start), 'Fri, Dec 18, 8:00 AM');
@@ -252,7 +255,7 @@ test('when each task runs: the work on the service date at its own hours, never 
     // Materials: from now to the close of the day before the service; the work keeps its hours.
     r = run({ date: '2026-12-30', materials: 'Yes', materialList: 'Oak tread', materialFrom: 'Wood shop', billing: 'Charge' });
     const m = r.at('Order/Manufacture Materials'), wk = r.at('Perform Service Work');
-    assert.equal(dt(m.start), 'Tue, Dec 15, 12:00 PM'); assert.equal(dt(m.end), 'Tue, Dec 29, 5:00 PM');
+    assert.equal(dt(m.start), 'Thu, Dec 24, 8:00 AM'); assert.equal(dt(m.end), 'Tue, Dec 29, 5:00 PM'); assert.equal(m.keptDays, 2);
     assert.equal(dt(wk.start), 'Wed, Dec 30, 8:00 AM'); assert.equal(wk.minutes, 240);
     assert.deepEqual(plain(r.rows.map(x => x.name)), ['Order/Manufacture Materials', 'Perform Service Work', 'Follow Up with Customer', 'Send Final Invoice']);
     assert.ok(r.at('Send Final Invoice').start >= r.at('Follow Up with Customer').end);
@@ -265,6 +268,8 @@ test('when each task runs: the work on the service date at its own hours, never 
     ['2026-12-16', '2026-12-18', '2026-12-21', '2027-01-04', '2027-02-15'].forEach(d => ['1', '0.25', '9', '20'].forEach(h => {
         const x = run({ date: d, hours: h, materials: 'Yes', materialList: 'x', materialFrom: 'Metal shop', billing: 'Charge' });
         assert.equal(x.at('Perform Service Work').minutes, Math.round(parseFloat(h) * 60), d + ' ' + h);
-        x.w.times.forEach((t, i) => { assert.ok(t.end >= t.start, d + ' ' + h + ' row ' + i); if (i) assert.ok(t.start >= x.w.times[i - 1].end, 'order'); });
+        x.w.times.forEach((t, i) => { assert.ok(t.end >= t.start, d + ' ' + h + ' row ' + i); if (i) assert.ok(t.start >= x.w.times[i - 1].end, 'order');
+            assert.equal(t.start % 15, 0, 'quarter hour start ' + d + ' ' + h + ' row ' + i); });
+        const mm = x.at('Order/Manufacture Materials'); assert.ok(mm.keptDays === 2 || /warn/.test(x.w.fit[0]), 'materials 2 days or a warning ' + d);
     }));
 });
