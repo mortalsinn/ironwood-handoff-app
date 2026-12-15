@@ -35,8 +35,16 @@ void schedule.sync_service_status()
 				{
 					createdDay = created.subString(0,10).replaceAll("-","").toLong();
 				}
-				owesNotice = status == "Done" && ifnull(rec.get("Billing"),"") == "Charge" && ifnull(rec.get("Invoice_Notice_Sent"),"") == "" && createdDay >= 20261215;
-				if((status != "Done" || owesNotice) && status != "Cancelled" && pid != "")
+				inScope = false;
+				if(status != "Done" && status != "Cancelled")
+				{
+					inScope = true;
+				}
+				if(status == "Done" && ifnull(rec.get("Billing"),"") == "Charge" && ifnull(rec.get("Invoice_Notice_Sent"),"") == "" && createdDay >= 20261215)
+				{
+					inScope = true;
+				}
+				if(inScope && pid != "")
 				{
 					checked = checked + 1;
 					try
@@ -90,7 +98,12 @@ void schedule.sync_service_status()
 								}
 							}
 							// Done by hand counts as the work being done.
-							if((workDone || status == "Done") && ifnull(rec.get("Billing"),"") == "Charge" && ifnull(rec.get("Invoice_Notice_Sent"),"") == "")
+							ready = workDone;
+							if(status == "Done")
+							{
+								ready = true;
+							}
+							if(ready && ifnull(rec.get("Billing"),"") == "Charge" && ifnull(rec.get("Invoice_Notice_Sent"),"") == "")
 							{
 								try
 								{
@@ -141,10 +154,19 @@ void schedule.sync_service_status()
 										}
 										estText = estText + ", $" + whole + grouped + "." + amt.getSuffix(".");
 									}
-									rows.add({"k":"Estimate","v":if(estText == "","None linked",estText)});
+									if(estText == "")
+									{
+										estText = "None linked";
+									}
+									rows.add({"k":"Estimate","v":estText});
 									rows.add({"k":"Billing notes","v":ifnull(rec.get("Billing_Notes"),"")});
 									nSubject = "Ready to invoice: " + nName;
-									body = "<p>" + if(workDone,"The service work is marked done in Zoho Projects.","The service request is marked Done in Zoho CRM.") + " The job is ready to invoice.</p><table style=\"border-collapse:collapse;font-size:14px\">";
+									lead = "The service work is marked done in Zoho Projects.";
+									if(!workDone)
+									{
+										lead = "The service request is marked Done in Zoho CRM.";
+									}
+									body = "<p>" + lead + " The job is ready to invoice.</p><table style=\"border-collapse:collapse;font-size:14px\">";
 									for each  r in rows
 									{
 										v = r.get("v").toString().trim();
@@ -252,7 +274,11 @@ void schedule.sync_service_status()
 								newStatus = "In progress";
 							}
 							// A blank status counts as Requested; a status set by hand outside the list is left alone.
-							statusKey = if(status == "","Requested",status);
+							statusKey = status;
+							if(status == "")
+							{
+								statusKey = "Requested";
+							}
 							if(rank.containKey(statusKey) && ifnull(rank.get(newStatus),0) > ifnull(rank.get(statusKey),0))
 							{
 								zoho.crm.updateRecord("Service_Requests",rec.get("id").toLong(),{"Status":newStatus});
