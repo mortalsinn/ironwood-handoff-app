@@ -278,7 +278,8 @@
                 <h2 class="sec-h">Schedule</h2>
                 <div class="q">
                     <p class="q-title" id="lbl-svcDate">Preferred service date
-                        <span class="info" tabindex="0" role="button" aria-label="About Preferred service date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Perform Service Work ends on this day. Earlier tasks are scheduled between today and then. With no date, tasks follow their planned lengths from today.</span></span>
+                        <span class="info" tabindex="0" role="button" aria-label="About Preferred service date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Perform Service Work ends on this day. Any earlier task is scheduled between today and then.</span></span>
+                        <span class="q-req">Required</span>
                     </p>
                     <div class="date-wrap" data-date="svcDate" data-past="0" data-future="1"></div>
                 </div>
@@ -1164,6 +1165,7 @@
                 if (f.materials === 'Yes' && !f.materialFrom) m.push('Source');
                 if (!ServicePlan.crewOk(f.crew)) m.push('Crew size');
                 if (!ServicePlan.hoursOk(f.hours)) m.push('Estimated hours');
+                if (!f.date) m.push('Preferred service date');
                 return m;
             }
         };
