@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 84 | 2026-12-15 | Service form and Service project group (widget + function) | Fix | Jeff's test: on the Deal pop-up the task list was drawn over the form's buttons. The Service form is now a plain white form in the Zoho CRM look, one column (the form, then the project and its tasks below), one scroll, no dark mode. Three review rounds: calendars and info pops open upward near the footer; Created stays until an answer changes (no duplicate project from a second click); crew and hours checked under each field; plain Zoho error messages; a retry updates the saved service request; weekend and holiday preferred dates say when the work ends. New Zoho Projects group "Service" (prefix SV): every service project is moved into it, so it reads SV-<number> and shows on the Project Groups page. Paste the full create_handoff_tasks into Zoho. | |
 
 ## Workflow (no change to the live product)
 

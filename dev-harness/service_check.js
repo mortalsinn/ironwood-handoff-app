@@ -64,11 +64,10 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   const owners = await page.evaluate(() => ['ownSchedule', 'ownMaterials', 'ownService', 'ownInvoice'].map(id => { const s = document.getElementById(id); return s.options[s.selectedIndex].text; }));
   check(owners.join(',') === 'Matthew De Man,Thomas Reid,Joel Brandt,Jeffery Chan', 'owners default: ' + owners.join(', '));
   if (process.env.SHOTS) {
-    for (const [w, hh] of [[1440, 900], [1000, 650]]) for (const theme of ['dark', 'light']) {
+    for (const [w, hh] of [[1440, 900], [740, 640], [390, 844]]) {
       await page.setViewport({ width: w, height: hh });
-      await page.evaluate((t) => { document.documentElement.classList.toggle('light', t === 'light'); }, theme);
       await sleep(300);
-      await page.screenshot({ path: process.env.SHOTS + '/service-' + w + '-' + theme + '.png' });
+      await page.screenshot({ path: process.env.SHOTS + '/service-' + w + '.png' });
     }
     await page.setViewport({ width: 1440, height: 900 });
   }
@@ -102,7 +101,7 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   check(perform && perform.person_responsible === '1003', 'service work owner Joel');
   if (p) fs.writeFileSync(path.join(tmp, 'service-wood-charge.json'), JSON.stringify(p));
   if (process.env.SHOTS && p) {
-    await page.screenshot({ path: process.env.SHOTS + '/service-created-1440-dark.png' });
+    await page.screenshot({ path: process.env.SHOTS + '/service-created-1440.png' });
   }
   await browser.close();
 
@@ -147,7 +146,7 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   await sleep(500);
   await fill(page, { reportedBy: 'Customer', billing: 'Charge', work: 'Fix.', materials: 'No', crew: '1', hours: '1' });
   r = await create(page);
-  check(!r.p && /service request was not saved/.test(r.msg) && /No project was created/.test(r.msg), 'record insert fails: no project, "' + r.msg + '"');
+  check(!r.p && /Zoho CRM rejected the Billing field\./.test(r.msg) && /No project was created/.test(r.msg), 'record insert fails: no project, "' + r.msg + '"');
   await browser.close();
 
   // Shape: the same task keys and types as a live Handoff payload, lists, hours, names.

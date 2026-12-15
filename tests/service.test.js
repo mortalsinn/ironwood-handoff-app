@@ -97,7 +97,7 @@ test('service tags, description sections and the request post', () => {
     const bare = P.description(Object.assign({}, base, { materials: 'No', site: '12 Elm St SW' }));
     assert.equal(bare, 'Contact & Site\nSite: 12 Elm St SW\n\nService\nType: Repair\nWhat needs doing:\nFix it\n\nBilling\nCharge\n\nMaterials\nNone (labour only)\n\nLabour\nCrew of 2, 3 h estimated');
     assert.equal(P.requestMeta(full), 'Reported by Builder, Tue, Dec 15, 2026, Urgent');
-    assert.deepEqual(plain(P.missing({ materials: 'Yes' })), ['Reported by', 'Site address', 'What needs doing', 'Billing', 'Materials', 'Material from', 'Labour']);
+    assert.deepEqual(plain(P.missing({ materials: 'Yes' })), ['Reported by', 'Site address', 'What needs doing', 'Billing', 'Materials list', 'Source', 'Crew size', 'Estimated hours']);
     assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x' }))), []);
 });
 
@@ -151,4 +151,14 @@ test('the function links the Service Requests record; fill_service_from_deal fil
     assert.equal(/\bcontinue;|\bbreak;/.test(code), false);
     let depth = 0; for (const c of code.replace(/"(\\.|[^"\\])*"/g, '""')) { if (c === '{') depth++; if (c === '}') depth--; assert.ok(depth >= 0); }
     assert.equal(depth, 0);
+});
+
+test('the Service widget puts its project in the Service group; a handoff sends no group', () => {
+    assert.ok(/project_group: 'Service',/.test(svc));
+    assert.ok(!/project_group/.test(idx));
+    assert.ok(/groupName = ifnull\(payloadData\.get\("project_group"\),""\)\.trim\(\);/.test(dg));
+    assert.ok(/groupParams\.put\("group_id",groupId\);/.test(dg));
+    // A separate call after the project exists: a group problem never stops the project.
+    assert.ok(dg.indexOf('newProjectId = createResponse') < dg.indexOf('groupName = ifnull'));
+    assert.ok(/msNote = msNote \+ docNote \+ groupNote;/.test(dg));
 });

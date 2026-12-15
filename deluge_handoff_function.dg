@@ -216,6 +216,66 @@ if(payloadData.get("project_start") != null && payloadData.get("project_start") 
 	}
 }
 // =====================================
+// PROJECT GROUP (Service widget, Dec 15 2026): "project_group" names a Zoho Projects group
+// ("Service"); the project is moved into it, so its ID takes the group prefix (SV-).
+// A separate call after creation, fail-open like the dates. A handoff sends no group.
+// =====================================
+groupNote = "";
+groupName = ifnull(payloadData.get("project_group"),"").trim();
+if(groupName != "")
+{
+	try
+	{
+		groupsResp = invokeurl
+		[
+			url :"https://projectsapi.zoho.com/restapi/portal/" + portalId + "/projects/groups"
+			type :GET
+			connection:"zoho_projects_connection"
+		];
+		groupId = "";
+		groupList = groupsResp.get("groups");
+		if(groupList != null)
+		{
+			for each  g in groupList
+			{
+				if(groupId == "" && ifnull(g.get("name"),"").trim().equalsIgnoreCase(groupName))
+				{
+					groupId = g.get("id");
+				}
+			}
+		}
+		if(groupId == "")
+		{
+			groupNote = " Group: " + groupName + " not found.";
+		}
+		else
+		{
+			groupParams = Map();
+			groupParams.put("group_id",groupId);
+			groupResp = invokeurl
+			[
+				url :"https://projectsapi.zoho.com/restapi/portal/" + portalId + "/projects/" + newProjectId + "/"
+				type :POST
+				parameters:groupParams
+				connection:"zoho_projects_connection"
+			];
+			info "PROJECT GROUP " + groupName + ": " + groupResp.toString();
+			if(groupResp.get("projects") != null)
+			{
+				groupNote = " Group: " + groupName + ".";
+			}
+			else
+			{
+				groupNote = " Group: FAILED " + groupResp.toString();
+			}
+		}
+	}
+	catch (eGroup)
+	{
+		groupNote = " Group: FAILED " + eGroup.toString();
+	}
+}
+// =====================================
 // PROJECT TAGS  (the Tags column in the project list)
 // v3 API, not the restapi v1 the rest of this function uses:
 //   POST /api/v3/portal/{portal}/tags                      create
@@ -2154,7 +2214,7 @@ if(srId != "" && newProjectId != "")
 		docNote = docNote + " Service request: FAILED " + eSr.toString();
 	}
 }
-msNote = msNote + docNote;
+msNote = msNote + docNote + groupNote;
 standalone.set_handoff_progress(dealId,"8",progTotal.toString(),progTotal.toString(),"");
 // =====================================
 // HONEST RESULT

@@ -6,25 +6,17 @@
     <title>Ironwood Service Project v1.0</title>
     <!-- Create Service Project (Jeff's spec 1.3, Dec 2026): a service project on an EXISTING closed-won
          Deal, its own widget, outside the Handoff form. Opened from the Deal's "Handoff to Production"
-         button menu. Same look, users, scheduler and Zoho function as the Handoff app. -->
-    <script>try { if (localStorage.getItem('ironwood_theme') === 'light') document.documentElement.classList.add('light'); } catch (e) {}</script>
+         button menu. A plain white form in the Zoho CRM look; the users, scheduler and Zoho function are the Handoff app's. -->
     <script defer src="https://live.zwidgets.com/js-sdk/1.2/ZohoEmbededAppSDK.min.js"></script>
     <style>
         :root {
-            --c-bg: #0e1218; --c-panel: #12171e; --c-surface: #171d26; --c-raised: #1f2631;
-            --c-line: rgba(226,232,240,.08); --c-line-2: rgba(226,232,240,.15);
-            --c-text: #e6ebf1; --c-text-2: #a3adba; --c-text-3: #737f8d;
-            --c-accent: #3b8eea; --c-accent-text: #79b4f5; --c-accent-bg: rgba(59,142,234,.12);
-            --c-ok: #4ac26b; --c-warn: #e0a83a; --c-bad: #f2706a;
-            --c-shadow: 0 12px 32px rgba(0,0,0,.45);
-        }
-        html.light {
-            --c-bg: #f4f5f7; --c-panel: #ffffff; --c-surface: #ffffff; --c-raised: #f0f2f5;
+            --c-bg: #ffffff; --c-raised: #f3f5f8;
             --c-line: #e4e7eb; --c-line-2: #cfd5dc;
-            --c-text: #1a1f26; --c-text-2: #535d69; --c-text-3: #7b8591;
+            --c-text: #1a1f26; --c-text-2: #535d69; --c-text-3: #646e7a;
             --c-accent: #1f6feb; --c-accent-text: #0a5bd3; --c-accent-bg: rgba(31,111,235,.07);
             --c-ok: #1a7f37; --c-warn: #9a6700; --c-bad: #cf222e;
-            --c-shadow: 0 12px 32px rgba(15,23,42,.14);
+            --c-shadow: 0 12px 32px rgba(15,23,42,.14); --c-focus: rgba(31,111,235,.25);
+            color-scheme: light;
         }
         *, *::before, *::after { box-sizing: border-box; }
         html, body { margin: 0; height: 100%; background: var(--c-bg); }
@@ -35,47 +27,41 @@
 
         /* Header */
         .app-hdr { flex: 0 0 auto; height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 16px;
-            background: var(--c-panel); border-bottom: 1px solid var(--c-line); }
+            background: var(--c-bg); border-bottom: 1px solid var(--c-line); }
         .hdr-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
         .hdr-mark { flex: none; width: 24px; height: 24px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
             background: var(--c-accent); color: #fff; font-size: 11px; font-weight: 700; }
         .hdr-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
         .hdr-app { flex: none; font-size: 13px; font-weight: 500; color: var(--c-text-2); }
         .hdr-job { min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .hdr-btn { height: 32px; padding: 0 10px; border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--c-text-2); background: transparent; border: 0; cursor: pointer; }
-        .hdr-btn:hover { background: var(--c-raised); color: var(--c-text); }
 
-        /* Body: the form, and the plan beside it on a wide window. */
-        .svc-main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
-        .svc-pane { min-height: 0; overflow-y: auto; padding: 20px 24px 32px; }
-        .svc-form { max-width: 640px; }
-        .svc-plan { background: var(--c-panel); border-top: 1px solid var(--c-line); }
-        @media (min-width: 900px) {
-            .svc-main { grid-template-columns: minmax(420px, 1fr) minmax(380px, 1fr); }
-            .svc-plan { border-top: 0; border-left: 1px solid var(--c-line); }
-        }
-        @media (max-width: 899px) { .svc-main { overflow-y: auto; } .svc-pane { overflow: visible; } }
+        /* Body: one column. The form, then the plan it creates. */
+        .svc-main { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+        .svc-pane { width: 100%; max-width: 760px; margin: 0 auto; padding: 20px 24px 8px; }
+        .svc-plan { padding-top: 0; padding-bottom: 32px; }
+        .svc-plan > .sec-h { margin: 0 0 10px; padding-top: 22px; border-top: 1px solid var(--c-line); }
+        @media (max-width: 520px) { .svc-pane { padding-left: 16px; padding-right: 16px; } }
 
         .q { padding: 14px 0; border-bottom: 1px solid var(--c-line); }
         .q:last-child { border-bottom: 0; }
-        .q-title { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+        .q-title { position: relative; display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13px; font-weight: 600; }
         .q-req { color: var(--c-text-3); font-weight: 400; font-size: 12px; }
-        .q-sub { margin: 10px 0 6px; font-size: 12px; font-weight: 500; color: var(--c-text-2); }
+        .q-sub { display: flex; align-items: center; gap: 6px; margin: 10px 0 6px; font-size: 12px; font-weight: 500; color: var(--c-text-2); }
         .choices { display: flex; flex-wrap: wrap; gap: 8px; }
         .choice { position: relative; display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 8px; cursor: pointer;
-            background: var(--c-surface); border: 1px solid var(--c-line-2); font-size: 13px; color: var(--c-text); user-select: none; }
+            background: var(--c-bg); border: 1px solid var(--c-line-2); font-size: 13px; color: var(--c-text); user-select: none; }
         .choice:hover { border-color: var(--c-text-3); }
         .choice input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
         .choice:has(:checked) { border-color: var(--c-accent); background: var(--c-accent-bg); color: var(--c-accent-text); font-weight: 600; }
         .choice:has(:focus-visible) { outline: 2px solid var(--c-accent); outline-offset: 2px; }
-        textarea, .num, select { width: 100%; padding: 8px 10px; border-radius: 6px; background: var(--c-surface); border: 1px solid var(--c-line-2); outline: none; }
+        textarea, .num, select { width: 100%; padding: 8px 10px; border-radius: 6px; background: var(--c-bg); border: 1px solid var(--c-line-2); outline: none; }
         textarea { min-height: 64px; resize: vertical; line-height: 1.45; }
-        textarea:focus, .num:focus, select:focus { border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-accent-bg); }
+        textarea:focus, .num:focus, select:focus { border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-focus); }
         .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        .row2 > div > label, .owners label { display: block; font-size: 12px; color: var(--c-text-2); margin-bottom: 4px; }
+        .row2 > div > label, .row2 > div > .lbl, .owners label { display: block; font-size: 12px; color: var(--c-text-2); margin-bottom: 4px; }
         .num, .txt { height: 34px; }
-        .txt { width: 100%; padding: 0 10px; border-radius: 6px; background: var(--c-surface); border: 1px solid var(--c-line-2); outline: none; }
-        .txt:focus { border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-accent-bg); }
+        .txt { width: 100%; padding: 0 10px; border-radius: 6px; background: var(--c-bg); border: 1px solid var(--c-line-2); outline: none; }
+        .txt:focus { border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-focus); }
         .sec-h { margin: 22px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--c-text-3); }
         .sec-h:first-child { margin-top: 0; }
         .row2 > div > .choices { min-height: 34px; }
@@ -84,22 +70,27 @@
         @media (max-width: 520px) { .row2, .owners { grid-template-columns: 1fr; } }
 
         /* The (i) behind a title: hints stay off the page until asked for. */
-        .info { position: relative; display: inline-flex; width: 16px; height: 16px; color: var(--c-text-3); cursor: help; }
+        .info { display: inline-flex; width: 16px; height: 16px; color: var(--c-text-3); cursor: help; }
         .info svg { width: 16px; height: 16px; }
-        .info .pop { display: none; position: absolute; left: 22px; top: -6px; z-index: 50; width: 260px; padding: 8px 10px; border-radius: 8px;
-            background: var(--c-surface); border: 1px solid var(--c-line-2); box-shadow: var(--c-shadow); font-size: 12px; font-weight: 400; color: var(--c-text-2); line-height: 1.45; }
+        .info .pop { display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 50; width: max-content; max-width: min(320px, 100%); padding: 8px 10px; border-radius: 8px;
+            background: var(--c-bg); border: 1px solid var(--c-line-2); box-shadow: var(--c-shadow); font-size: 12px; font-weight: 400; color: var(--c-text-2); line-height: 1.45; }
         .info:hover .pop, .info:focus .pop { display: block; }
+        .info .pop.up { top: auto; bottom: calc(100% + 6px); }
+        .info:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; border-radius: 50%; }
 
         /* Date picker: the Handoff calendar. */
         .date-wrap { position: relative; display: flex; align-items: center; gap: 8px; }
         .pref-btn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 8px; cursor: pointer;
-            background: var(--c-surface); border: 1px solid var(--c-line-2); font-size: 13px; }
+            background: var(--c-bg); border: 1px solid var(--c-line-2); font-size: 13px; }
         .pref-btn svg { width: 16px; height: 16px; color: var(--c-text-3); }
-        .pref-btn[aria-expanded="true"] { border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-accent-bg); }
+        .pref-btn[aria-expanded="true"] { border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-focus); }
+        .pref-btn:focus-visible, .pref-clear:focus-visible, .btn-primary:focus-visible, .ftr-link:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
         .pref-clear { font-size: 12px; color: var(--c-text-3); background: none; border: 0; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
         .pref-clear:hover { color: var(--c-text); background: var(--c-raised); }
+        .pref-cal.up { top: auto; bottom: calc(100% + 8px); }
+        .pref-cal { scroll-margin: 12px 0; }
         .pref-cal { position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; width: 296px; padding: 14px; border-radius: 14px;
-            background: var(--c-surface); border: 1px solid var(--c-line-2); box-shadow: var(--c-shadow); }
+            background: var(--c-bg); border: 1px solid var(--c-line-2); box-shadow: var(--c-shadow); }
         .pref-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
         .pref-cal-title { font-size: 14px; font-weight: 600; }
         .pref-nav { width: 30px; height: 30px; border-radius: 8px; border: 0; background: none; color: var(--c-text-2); cursor: pointer; font-size: 16px; }
@@ -123,7 +114,7 @@
         .plan-meta { margin: 0 0 14px; font-size: 12px; color: var(--c-text-3); }
         .plan-fit { margin: 0 0 14px; font-size: 12px; }
         .plan-fit.ok { color: var(--c-ok); } .plan-fit.warn { color: var(--c-warn); } .plan-fit.bad { color: var(--c-bad); }
-        .plan-card { border: 1px solid var(--c-line); border-radius: 10px; background: var(--c-surface); overflow: hidden; }
+        .plan-card { border: 1px solid var(--c-line); border-radius: 10px; background: var(--c-bg); overflow: hidden; }
         .plan-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--c-line); font-weight: 600; }
         .plan-head span { font-size: 12px; font-weight: 400; color: var(--c-text-3); }
         .plan-task { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 9px 12px; border-bottom: 1px solid var(--c-line); }
@@ -131,20 +122,26 @@
         .pt-name { min-width: 0; overflow-wrap: anywhere; }
         .pt-len { font-size: 12px; color: var(--c-text-2); white-space: nowrap; }
         .pt-when { grid-column: 1 / -1; font-size: 12px; color: var(--c-text-3); }
+        .nowrap { white-space: nowrap; }
+        .field-err { margin: 6px 0 0; font-size: 12px; color: var(--c-bad); }
+        .num[aria-invalid="true"] { border-color: var(--c-bad); }
         .plan-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
+        .tags-lbl { font-size: 12px; color: var(--c-text-3); margin-right: 2px; align-self: center; }
         .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--c-line-2); color: var(--c-text-2); }
-        .plan-empty { color: var(--c-text-3); font-size: 13px; }
 
         /* Footer */
         .app-ftr { flex: 0 0 auto; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px;
-            background: var(--c-panel); border-top: 1px solid var(--c-line); }
-        .ftr-msg { min-width: 0; font-size: 12px; color: var(--c-text-2); }
-        .ftr-msg.ok { color: var(--c-ok); } .ftr-msg.bad { color: var(--c-bad); }
-        .ftr-link { margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--c-accent-text); cursor: pointer; text-decoration: underline; }
+            background: var(--c-bg); border-top: 1px solid var(--c-line); }
+        .ftr-msg { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; font-size: 12px; color: var(--c-text-2); }
+        .ftr-msg.ok { color: var(--c-ok); } .ftr-msg.warn { color: var(--c-warn); } .ftr-msg.bad { color: var(--c-bad); }
+        .ftr-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--c-accent-text); cursor: pointer; text-decoration: underline; }
         .btn-primary { flex: none; height: 36px; padding: 0 18px; border-radius: 8px; display: inline-flex; align-items: center; gap: 8px;
             font-size: 13px; font-weight: 600; color: #fff; background: var(--c-accent); border: 0; cursor: pointer; white-space: nowrap; }
         .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
         .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+        .btn-primary.busy:disabled { opacity: 1; cursor: progress; }
+        .btn-primary.done, .btn-primary.done:disabled { opacity: 1; background: var(--c-ok); cursor: default; }
+        .btn-primary.done svg { width: 14px; height: 14px; }
         .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; animation: spin .8s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
     </style>
@@ -156,12 +153,10 @@
             <span class="hdr-mark" aria-hidden="true">IS</span>
             <div class="hdr-title"><span class="hdr-app">Service</span><span id="hdrJob" class="hdr-job"></span></div>
         </div>
-        <button type="button" id="themeBtn" class="hdr-btn" title="Switch between dark and light">Light</button>
     </header>
 
     <main class="svc-main">
         <form id="svcForm" class="svc-pane" autocomplete="off" onsubmit="return false">
-            <div class="svc-form">
                 <h2 class="sec-h">Request</h2>
                 <div class="q">
                     <p class="q-title">Reported by <span class="q-req">Required</span></p>
@@ -169,8 +164,8 @@
                 </div>
                 <div class="q">
                     <div class="row2">
-                        <div><label>Date reported</label><div class="date-wrap" data-date="reported" data-past="1" data-future="0"></div></div>
-                        <div><label>Urgency</label><div class="choices" data-choices="urgency" data-values="Normal|Urgent" data-default="Normal"></div></div>
+                        <div><label for="reportedBtn" id="lbl-reported">Date reported</label><div class="date-wrap" data-date="reported" data-past="1" data-future="0" data-required="1"></div></div>
+                        <div><span class="lbl" id="lblUrgency">Urgency</span><div class="choices" data-choices="urgency" data-values="Normal|Urgent" data-default="Normal"></div></div>
                     </div>
                 </div>
 
@@ -195,12 +190,12 @@
                 </div>
                 <div class="q">
                     <p class="q-title">Product
-                        <span class="info" tabindex="0" role="button" aria-label="More information"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Tick every product the service touches.</span></span>
+                        <span class="info" tabindex="0" role="button" aria-label="About Product"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Select every product the service involves.</span></span>
                     </p>
                     <div class="choices" data-choices="product" data-multi="1" data-values="Wood railing|Metal railing|Glass railing|Stairs|Wall rail|Other"></div>
                 </div>
                 <div class="q">
-                    <p class="q-title">Original install date <span class="q-req">Optional</span></p>
+                    <p class="q-title" id="lbl-origInstall">Original install date</p>
                     <div class="date-wrap" data-date="origInstall" data-past="1" data-future="0"></div>
                 </div>
 
@@ -214,13 +209,10 @@
                     <textarea id="work" name="work" rows="3"></textarea>
                 </div>
                 <div class="q">
-                    <p class="q-title">Likely cause
-                        <span class="info" tabindex="0" role="button" aria-label="More information"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Shown in the project description. Helps decide the billing.</span></span>
-                    </p>
+                    <p class="q-title">Likely cause</p>
                     <div class="choices" data-choices="cause" data-values="Workmanship|Material defect|Customer damage|Other trades|Wear|Unknown"></div>
                 </div>
 
-                <h2 class="sec-h">Billing</h2>
                 <div class="q">
                     <p class="q-title">Billing <span class="q-req">Required</span></p>
                     <div class="choices" data-choices="billing" data-values="Charge|No charge"></div>
@@ -229,21 +221,22 @@
                 <h2 class="sec-h">Materials and labour</h2>
                 <div class="q">
                     <p class="q-title">Materials needed</p>
-                    <div class="choices" data-choices="materials" data-values="Yes|No"></div>
+                    <div class="choices" data-choices="materials" data-values="Yes|No" data-default="No"></div>
                     <div id="matBox" class="hidden">
-                        <p class="q-sub"><label for="materialList">Materials</label></p>
+                        <p class="q-sub"><label for="materialList">Materials list</label> <span class="q-req">Required</span></p>
                         <textarea id="materialList" name="materialList" rows="2"></textarea>
-                        <p class="q-sub">Material from</p>
+                        <p class="q-sub">Source <span class="q-req">Required</span></p>
                         <div class="choices" data-choices="materialFrom" data-values="Wood shop|Metal shop|Supplier"></div>
                     </div>
                 </div>
                 <div class="q">
-                    <p class="q-title">Labour <span class="q-req">Required</span>
-                        <span class="info" tabindex="0" role="button" aria-label="More information"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Estimated hours on site for the whole crew together. Sets the length of Perform Service Work.</span></span>
+                    <p class="q-title">Labour
+                        <span class="info" tabindex="0" role="button" aria-label="About Labour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Hours on site, start to finish. Sets the length of Perform Service Work.</span></span>
+                        <span class="q-req">Required</span>
                     </p>
                     <div class="row2">
-                        <div><label for="crew">Crew size</label><input id="crew" name="crew" class="num" type="number" min="1" max="20" step="1" inputmode="numeric"></div>
-                        <div><label for="hours">Estimated hours</label><input id="hours" name="hours" class="num" type="number" min="0.25" max="200" step="0.25" inputmode="decimal"></div>
+                        <div><label for="crew">Crew size</label><input id="crew" name="crew" class="num" type="number" min="1" max="20" step="1" inputmode="numeric" aria-describedby="crewErr"><p id="crewErr" class="field-err hidden"></p></div>
+                        <div><label for="hours">Estimated hours</label><input id="hours" name="hours" class="num" type="number" min="0.25" max="200" step="0.25" inputmode="decimal" aria-describedby="hoursErr"><p id="hoursErr" class="field-err hidden"></p></div>
                     </div>
                 </div>
                 <div class="q">
@@ -253,8 +246,8 @@
 
                 <h2 class="sec-h">Schedule</h2>
                 <div class="q">
-                    <p class="q-title">Preferred service date
-                        <span class="info" tabindex="0" role="button" aria-label="More information"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Optional. The service work finishes on this day; the tasks before it share the working hours from today. Blank: planned times from today.</span></span>
+                    <p class="q-title" id="lbl-svcDate">Preferred service date
+                        <span class="info" tabindex="0" role="button" aria-label="About Preferred service date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Perform Service Work ends on this day. Earlier tasks are scheduled between today and then. With no date, tasks follow their planned lengths from today.</span></span>
                     </p>
                     <div class="date-wrap" data-date="svcDate" data-past="0" data-future="1"></div>
                 </div>
@@ -267,15 +260,15 @@
                         <div id="ownInvoiceWrap"><label for="ownInvoice">Invoice</label><select id="ownInvoice" data-role="INVOICE"></select></div>
                     </div>
                 </div>
-            </div>
         </form>
 
-        <section class="svc-pane svc-plan" aria-label="Service plan">
+        <section class="svc-pane svc-plan" aria-label="Project">
+            <h2 class="sec-h">Project</h2>
             <p id="planName" class="plan-name"></p>
             <p id="planMeta" class="plan-meta"></p>
             <p id="planFit" class="plan-fit hidden"></p>
             <div class="plan-card">
-                <div class="plan-head">Service <span id="planCount"></span></div>
+                <div class="plan-head">Tasks <span id="planCount"></span></div>
                 <div id="planTasks"></div>
             </div>
             <div id="planTags" class="plan-tags"></div>
@@ -1001,20 +994,33 @@
 
         /* ==== SERVICE PLAN: BEGIN (pure, no page access; tested by tests/service.test.js) ==== */
         const ServicePlan = {
-            TYPES: ['Repair', 'Adjustment', 'Warranty', 'Deficiency', 'Other'],
             LIST: 'Service tasks',
             // "SERVICE - <Deal name>", then "SERVICE 2 - <Deal name>" and up when the Deal already holds
             // service projects. At most 150 characters: the deal part is shortened, the prefix stays.
             projectName: (dealName, existing) => {
                 const deal = String(dealName || '').trim() || 'Deal';
+                // A long Deal name is cut at a word, within 150 characters with the prefix.
+                const fit = (prefix) => {
+                    if ((prefix + deal).length <= 150) return deal;
+                    const cut = deal.slice(0, 150 - prefix.length), sp = cut.lastIndexOf(' ');
+                    return (sp > 40 ? cut.slice(0, sp) : cut).replace(/[\s\-|,]+$/, '');
+                };
                 let max = 0;
                 (existing || []).forEach(n => {
-                    const m = /^SERVICE(?: (\d+))? - (.*)$/.exec(String(n || '').trim());
-                    if (m && m[2].trim().toLowerCase() === deal.toLowerCase()) max = Math.max(max, m[1] ? +m[1] : 1);
+                    const name = String(n || '').trim();
+                    const m = /^SERVICE(?: (\d+))? - (.*)$/.exec(name);
+                    if (!m) return;
+                    const got = m[2].trim().toLowerCase(), d = deal.toLowerCase();
+                    // An earlier long name was cut, so it matches the start of the Deal name.
+                    const same = got === d || (name.length >= 100 && d.length > got.length && d.startsWith(got));
+                    if (same) max = Math.max(max, m[1] ? +m[1] : 1);
                 });
                 const prefix = max ? 'SERVICE ' + (max + 1) + ' - ' : 'SERVICE - ';
-                return (prefix + deal).length > 150 ? prefix + deal.slice(0, 150 - prefix.length).trim() : prefix + deal;
+                return prefix + fit(prefix);
             },
+            // Crew: a whole number from 1 to 20. Hours: 0.25 to 200 in quarter hours.
+            crewOk: (v) => /^\s*\d+\s*$/.test(String(v == null ? '' : v)) && +v >= 1 && +v <= 20,
+            hoursOk: (v) => { const n = parseFloat(v); return /^\s*\d*\.?\d+\s*$/.test(String(v == null ? '' : v)) && n >= 0.25 && n <= 200 && Math.abs(n * 4 - Math.round(n * 4)) < 1e-9; },
             // One line, safe in a task name: no quotes, backslashes or line breaks; at most n characters.
             oneLine: (s, n) => {
                 const t = String(s || '').replace(/[\r\n\t]+/g, ', ').replace(/["\\]/g, '').replace(/\s+/g, ' ').replace(/(, )+/g, ', ').trim().replace(/^,|,$/g, '').trim();
@@ -1101,9 +1107,10 @@
                 if (!String(f.site || '').trim()) m.push('Site address');
                 if (!String(f.work || '').trim()) m.push('What needs doing');
                 if (!f.billing) m.push('Billing');
-                if (f.materials === 'Yes' && !String(f.materialList || '').trim()) m.push('Materials');
-                if (f.materials === 'Yes' && !f.materialFrom) m.push('Material from');
-                if (!(parseInt(f.crew, 10) >= 1) || !(parseFloat(f.hours) > 0)) m.push('Labour');
+                if (f.materials === 'Yes' && !String(f.materialList || '').trim()) m.push('Materials list');
+                if (f.materials === 'Yes' && !f.materialFrom) m.push('Source');
+                if (!ServicePlan.crewOk(f.crew)) m.push('Crew size');
+                if (!ServicePlan.hoursOk(f.hours)) m.push('Estimated hours');
                 return m;
             }
         };
@@ -1119,22 +1126,32 @@
     let existingProjects = null;          // names of the projects on this Deal; null until read
     let tagColors = {};                   // portal tag colours by lower-case name
     let busy = false;
+    let doneLock = null;                  // after a create: { snap, name } until an answer changes
+    let projectsFailed = false;           // the Deal's projects could not be read
+    let booted = false;                   // Zoho has said which Deal this is (or that there is none)
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
     const dayLabel = (iso) => iso ? S.fmt.day(S.dayOfIso(iso) * 1440) + ', ' + iso.slice(0, 4) : '';
 
-    // ---- Theme ----
-    const paintTheme = () => { $('themeBtn').textContent = document.documentElement.classList.contains('light') ? 'Dark' : 'Light'; };
-    $('themeBtn').addEventListener('click', () => {
-        const light = document.documentElement.classList.toggle('light');
-        try { localStorage.setItem('ironwood_theme', light ? 'light' : 'dark'); } catch (e) {}
-        paintTheme();
+    // ---- Info pops open upward when the footer is close below ----
+    document.querySelectorAll('.info').forEach(i => {
+        const place = () => requestAnimationFrame(() => {
+            const pop = i.querySelector('.pop');
+            pop.classList.remove('up');
+            const r = pop.getBoundingClientRect(), floor = document.querySelector('.app-ftr').getBoundingClientRect().top;
+            if (r.bottom + 8 > floor) pop.classList.add('up');
+        });
+        i.addEventListener('mouseenter', place);
+        i.addEventListener('focus', place);
     });
-    paintTheme();
 
     // ---- Choice groups: radios, or checkboxes for data-multi ----
+    const GROUP_LABELS = { reportedBy: 'Reported by', urgency: 'Urgency', area: 'Area', product: 'Product', type: 'Service type', cause: 'Likely cause',
+                           billing: 'Billing', materials: 'Materials needed', materialFrom: 'Source' };
     document.querySelectorAll('[data-choices]').forEach(g => {
         const name = g.getAttribute('data-choices'), multi = g.hasAttribute('data-multi'), def = g.getAttribute('data-default');
+        g.setAttribute('role', multi ? 'group' : 'radiogroup');
+        if (GROUP_LABELS[name]) g.setAttribute('aria-label', GROUP_LABELS[name]);
         g.innerHTML = g.getAttribute('data-values').split('|').map(v => '<label class="choice"><input type="' + (multi ? 'checkbox' : 'radio')
             + '" name="' + name + '" value="' + esc(v) + '"' + (v === def ? ' checked' : '') + '>' + esc(v) + '</label>').join('');
     });
@@ -1148,17 +1165,21 @@
         const all = [];
         document.querySelectorAll('.date-wrap[data-date]').forEach(w => {
             const id = w.getAttribute('data-date'), past = w.getAttribute('data-past') === '1', future = w.getAttribute('data-future') === '1';
+            const required = w.getAttribute('data-required') === '1';
             w.innerHTML = '<input type="hidden" id="' + id + '" value="">'
-                + '<button type="button" class="pref-btn" aria-haspopup="dialog" aria-expanded="false">' + ICON + '<span>Choose a date</span></button>'
-                + '<button type="button" class="pref-clear hidden">Clear</button><div class="pref-cal hidden" role="dialog" aria-label="Choose a date"></div>';
+                + '<button type="button" class="pref-btn" id="' + id + 'Btn" aria-labelledby="lbl-' + id + ' ' + id + 'Btn" aria-haspopup="dialog" aria-expanded="false">' + ICON + '<span>Choose a date</span></button>'
+                + '<button type="button" class="pref-clear hidden">Clear</button><div class="pref-cal hidden" role="dialog"></div>';
+            const fieldName = (document.getElementById('lbl-' + id) || {}).textContent || 'Date';
+            w.querySelector('.pref-cal').setAttribute('aria-label', fieldName.trim() + ' calendar');
             const input = w.querySelector('input'), btn = w.querySelector('.pref-btn'), clear = w.querySelector('.pref-clear'), cal = w.querySelector('.pref-cal');
             let view = null;
             const close = () => { cal.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); };
             const setValue = (v, quiet) => {
+                if (!quiet && v === input.value) return;
                 input.value = v;
                 btn.querySelector('span').textContent = v ? dayLabel(v) : 'Choose a date';
-                clear.classList.toggle('hidden', !v);
-                if (!quiet) { delete $('ftrMsg').dataset.result; refresh(); }
+                clear.classList.toggle('hidden', !v || required);
+                if (!quiet) { if (!doneLock) delete $('ftrMsg').dataset.result; refresh(); }
             };
             const draw = () => {
                 const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -1179,7 +1200,7 @@
                     if (v === input.value) cls.push('sel');
                     h += '<button type="button" class="' + cls.join(' ') + '" data-day="' + v + '"' + (off ? ' disabled' : '') + '>' + d + '</button>';
                 }
-                h += '</div><div class="pref-cal-foot"><button type="button" data-act="clear">Clear</button><button type="button" data-act="today">Today</button></div>';
+                h += '</div><div class="pref-cal-foot">' + (required || !input.value ? '<span></span>' : '<button type="button" data-act="clear">Clear</button>') + '<button type="button" data-act="today">Today</button></div>';
                 cal.innerHTML = h;
             };
             btn.addEventListener('click', (e) => {
@@ -1190,8 +1211,13 @@
                 const base = v ? new Date(+v.slice(0, 4), +v.slice(5, 7) - 1, 1) : new Date();
                 view = new Date(base.getFullYear(), base.getMonth(), 1);
                 draw();
+                cal.classList.remove('up');
                 cal.classList.remove('hidden');
                 btn.setAttribute('aria-expanded', 'true');
+                const r = btn.getBoundingClientRect(), need = cal.offsetHeight + 12;
+                const floor = document.querySelector('.app-ftr').getBoundingClientRect().top, ceil = document.querySelector('.app-hdr').getBoundingClientRect().bottom;
+                if (floor - r.bottom < need && r.top - ceil >= need) cal.classList.add('up');
+                else cal.scrollIntoView({ block: 'nearest' });
             });
             cal.addEventListener('click', (e) => {
                 e.stopPropagation();
@@ -1260,50 +1286,86 @@
         let res = W.lanes[0], fit = '';
         if (f.date) {
             if (['confirm', 'none', 'past', 'order'].indexOf(res.status) !== -1) {
-                fit = ['bad', res.status === 'past' ? 'The preferred date has passed. Planned times from today.' : 'Not enough working time before the preferred date. Planned times from today.'];
+                fit = ['bad', res.status === 'past' ? 'The preferred date has passed. Tasks are scheduled from today at their planned lengths.' : 'Not enough working time before the preferred date. Tasks are scheduled from today at their planned lengths.'];
                 W = S.scheduleWindows({ lanes: [{ tasks: lane, startDate: '', endDate: '' }], nowMs: nowMs || Date.now() });
                 res = W.lanes[0];
-            } else fit = res.status === 'tight' ? ['warn', 'Shortened to fit the preferred date.'] : ['ok', 'Fits the preferred date.'];
+            } else fit = res.status === 'tight' ? ['warn', 'Tasks are shortened to fit the preferred date.'] : ['ok', 'Fits the preferred date.'];
         }
         const times = res.lanes[0].tasks;
+        if (f.date && fit[0] !== 'bad' && res.endsBeforeInstallDay) {
+            const wi = rows.findIndex(r => r.name === 'Perform Service Work');
+            const note = res.installDayNote || 'not a working day';
+            if (wi !== -1) fit = ['warn', dayLabel(f.date).replace(/, \d{4}$/, '') + ' is ' + (note === 'a weekend' || note === 'not a working day' ? note : note) + '. Perform Service Work ends ' + S.fmt.day(times[wi].end) + '.'];
+        }
         return { f: f, rows: rows.map((r, i) => Object.assign({}, r, { t: times[i] })), fit: fit, mode: f.date && fit[0] !== 'bad' ? 'install_date' : 'planned' };
     };
 
     // ---- Preview ----
-    const lenText = (r) => r.unit === 'hrs' ? S.fmt.duration(Math.round(r.amount * 60)) : (r.amount + (r.amount === 1 ? ' day' : ' days'));
+    // The length shown is the scheduled length, so it agrees with the dates beside it.
+    const lenText = (r) => r.unit === 'days' && r.t.keptDays ? r.t.keptDays + (r.t.keptDays === 1 ? ' day' : ' days') : S.fmt.duration(Math.round(r.t.minutes));
+    const OWNER_IDS = ['ownSchedule', 'ownMaterials', 'ownService', 'ownInvoice'];
+    const stateKey = () => JSON.stringify([readForm(), OWNER_IDS.map(id => $(id).value)]);
+    // After a create: the button stays "Created" and the plan keeps the created name until an answer changes.
+    const checkLock = () => { if (doneLock && stateKey() !== doneLock.snap) { doneLock = null; delete $('ftrMsg').dataset.result; } };
     const refresh = () => {
         $('matBox').classList.toggle('hidden', val('materials') !== 'Yes');
+        checkLock();
         const p = plan();
-        $('planName').textContent = 'Project: ' + ServicePlan.projectName(dealName, existingProjects || []);
+        $('planName').textContent = doneLock ? doneLock.name : (dealName ? ServicePlan.projectName(dealName, existingProjects || []) : '');
         $('hdrJob').textContent = dealName;
+        $('hdrJob').title = dealName;
         $('planMeta').textContent = [p.f.materials === 'Yes' ? 'Materials and labour' : 'Labour only', p.f.urgency === 'Urgent' ? 'Urgent' : ''].filter(Boolean).join(' · ');
         const fitEl = $('planFit');
         fitEl.classList.toggle('hidden', !p.fit);
         if (p.fit) { fitEl.className = 'plan-fit ' + p.fit[0]; fitEl.textContent = p.fit[1]; }
-        $('planCount').textContent = p.rows.length + ' tasks';
+        $('planCount').textContent = String(p.rows.length);
+        const crewOk = ServicePlan.crewOk(p.f.crew), hoursOk = ServicePlan.hoursOk(p.f.hours);
         $('planTasks').innerHTML = p.rows.map(r => {
             const who = ownerOf(r.role);
-            return '<div class="plan-task"><span class="pt-name">' + esc(r.name + r.note) + '</span><span class="pt-len">' + esc(lenText(r)) + '</span>'
-                + '<span class="pt-when">' + esc(S.fmt.dayTime(r.t.start) + ' to ' + S.fmt.dayTime(r.t.end)) + ' &middot; ' + esc(who ? who.name : 'Unassigned') + '</span></div>';
+            const work = r.name === 'Perform Service Work';
+            const name = work && !crewOk ? r.name : r.name + r.note;
+            const len = work && !hoursOk ? 'Hours needed' : lenText(r);
+            const whoText = esc(who ? who.name : 'Unassigned');
+            const when = work && !hoursOk ? '<span class="nowrap">' + whoText + '</span>'
+                : '<span class="nowrap">' + esc(S.fmt.dayTime(r.t.start)) + '</span> to <span class="nowrap">' + esc(S.fmt.dayTime(r.t.end)) + '</span><span class="nowrap"> &middot; ' + whoText + '</span>';
+            return '<div class="plan-task"><span class="pt-name">' + esc(name) + '</span><span class="pt-len">' + esc(len) + '</span>'
+                + '<span class="pt-when">' + when + '</span></div>';
         }).join('');
-        $('planTags').innerHTML = ServicePlan.tags(p.f).map(t => '<span class="tag">' + esc(t) + '</span>').join('');
+        $('planTags').innerHTML = '<span class="tags-lbl">Tags</span>' + ServicePlan.tags(p.f).map(t => '<span class="tag">' + esc(t) + '</span>').join('');
         $('ownMaterialsWrap').classList.toggle('hidden', p.f.materials !== 'Yes');
         $('ownInvoiceWrap').classList.toggle('hidden', p.f.billing !== 'Charge');
         if (!busy) gate();
     };
+    const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    const READ_FAILED = 'Could not read the projects on this Deal. Reopen to try again.';
     const gate = () => {
-        const miss = ServicePlan.missing(readForm());
-        let reason = miss.length ? 'Answer ' + miss.join(', ') + ' first' : '';
-        if (!reason && !dealId) reason = 'Open this from a Deal';
-        if (!reason && existingProjects === null) reason = 'Reading the projects on this Deal';
-        $('createBtn').disabled = !!reason;
-        $('createBtn').title = reason;
+        const f = readForm();
+        const badCrew = String(f.crew).trim() !== '' && !ServicePlan.crewOk(f.crew);
+        const badHours = String(f.hours).trim() !== '' && !ServicePlan.hoursOk(f.hours);
+        [['crew', badCrew, 'Enter a whole number from 1 to 20.'], ['hours', badHours, 'Enter 0.25 to 200 hours, in quarter hours.']].forEach(([id, bad, text]) => {
+            $(id).setAttribute('aria-invalid', bad ? 'true' : 'false');
+            $(id + 'Err').textContent = bad ? text : '';
+            $(id + 'Err').classList.toggle('hidden', !bad);
+        });
+        const invalid = [badCrew ? 'Crew size' : '', badHours ? 'Estimated hours' : ''].filter(Boolean);
+        const miss = ServicePlan.missing(f).filter(n => invalid.indexOf(n) === -1);
+        let reason = '', isBad = false;
+        if (!dealId) reason = booted ? 'Open this from a Deal in Zoho CRM.' : 'Loading the Deal.';
+        else if (existingProjects === null) { reason = projectsFailed ? READ_FAILED : "Loading the Deal's projects."; isBad = projectsFailed; }
+        else if (!dealName) { reason = 'The Deal has no name. Name it in Zoho CRM, then reopen.'; isBad = true; }
+        else reason = [miss.length ? 'Required: ' + miss.join(', ') + '.' : '', invalid.length ? 'Check: ' + invalid.join(', ') + '.' : ''].filter(Boolean).join(' ');
+        const btn = $('createBtn');
+        if (doneLock) { btn.disabled = true; btn.classList.add('done'); btn.innerHTML = CHECK_SVG + 'Created'; btn.title = ''; return; }
+        btn.classList.remove('done');
+        btn.innerHTML = 'Create Service Project';
+        btn.disabled = !!reason;
+        btn.title = reason;
         const m = $('ftrMsg');
-        if (!m.dataset.result) { m.className = 'ftr-msg'; m.textContent = reason; }
+        if (!m.dataset.result) { m.className = 'ftr-msg' + (isBad ? ' bad' : ''); m.textContent = reason; }
     };
-    $('svcForm').addEventListener('input', () => { delete $('ftrMsg').dataset.result; refresh(); });
+    $('svcForm').addEventListener('input', () => { if (!doneLock) delete $('ftrMsg').dataset.result; refresh(); });
     $('svcForm').addEventListener('change', (e) => {
-        delete $('ftrMsg').dataset.result;
+        if (!doneLock) delete $('ftrMsg').dataset.result;
         if (e.target && e.target.name === 'materialFrom' && !touched.has('ownMaterials')) {
             const d = findUser(materialDefault());
             if (d) $('ownMaterials').value = d.id;
@@ -1329,6 +1391,7 @@
         const desc = ServicePlan.description(f);
         return {
             project_name: name,
+            project_group: 'Service',             // the Zoho Projects group: the project ID reads SV-
             notes: '', project_only_notes: [],
             task_lists: { [ServicePlan.LIST]: tasks },
             project_tags: ServicePlan.tags(f).map(t => ({ name: t, color_class: tagColors[t.toLowerCase()] || 'bg-tag19' })),
@@ -1346,18 +1409,36 @@
             list_create_order: [ServicePlan.LIST]
         };
     };
-    window.buildServicePayload = buildPayload;
 
     // A retry after a failed or partial create keeps the same name and the same Service Request
     // record, so the function reuses that project and no second record is made. Cleared on success.
     const pendingKey = () => 'ironwood_service_pending_' + dealId;
     const pending = () => { try { const p = JSON.parse(localStorage.getItem(pendingKey()) || 'null'); return p && Date.now() - p.at < 7 * 864e5 ? p : null; } catch (e) { return null; } };
     const savePending = (p) => { try { localStorage.setItem(pendingKey(), JSON.stringify(Object.assign({ at: Date.now() }, p))); } catch (e) {} };
+    // Zoho's answer as one plain clause: no "Error:" prefix, no JSON, no trailing full stop.
+    const zohoText = (raw) => {
+        let t = raw == null ? '' : typeof raw === 'string' ? raw : (raw.message || raw.code || '');
+        if (!t && raw && typeof raw === 'object') { try { t = JSON.stringify(raw); } catch (e) { t = ''; } }
+        t = String(t).replace(/^\s*(Error|Warning)[^:]*:\s*/i, '').trim();
+        if (t.charAt(0) === '{') {
+            try {
+                const o = JSON.parse(t);
+                const m = o.message || (o.error && (o.error.message || o.error.title)) || (o.data && o.data[0] && o.data[0].message);
+                t = m ? String(m) : '';
+            } catch (e) { /* not JSON: keep the text */ }
+        }
+        if (/^[\[{]/.test(t)) return '';
+        t = t.replace(/\(s\)/g, 's').replace(/[.\s]*$/, '').trim();
+        return t.charAt(0).toUpperCase() + t.slice(1);
+    };
     const insertRequest = async (rec) => {
         const r = await ZOHO.CRM.API.insertRecord({ Entity: 'Service_Requests', APIData: rec, Trigger: ['workflow'] });
         const row = r && r.data && r.data[0];
         if (row && String(row.code).toUpperCase() === 'SUCCESS' && row.details && row.details.id) return String(row.details.id);
-        throw new Error(row ? (row.message || row.code) + (row.details && row.details.api_name ? ' (' + row.details.api_name + ')' : '') : 'No answer from CRM.');
+        const err = new Error(row ? String(row.message || row.code) : '');
+        if (!row) err.noAnswer = true;
+        if (row && row.details && row.details.api_name) err.field = String(row.details.api_name).replace(/_/g, ' ');
+        throw err;
     };
     const showDone = async (name, recId) => {
         const msg = $('ftrMsg');
@@ -1367,7 +1448,7 @@
             link = (r && r.data && r.data[0] && r.data[0].Project_Link) || '';
         } catch (e) { console.warn('[service] read back', e); }
         msg.className = 'ftr-msg ok';
-        msg.innerHTML = 'Created ' + esc(name) + '. <button type="button" class="ftr-link" id="openRequest">Open the service request</button>'
+        msg.innerHTML = 'Project created. <button type="button" class="ftr-link" id="openRequest">Open the service request</button>'
             + (link && /^https:\/\//.test(link) ? ' <a class="ftr-link" href="' + esc(link) + '" target="_blank" rel="noopener">Open the project</a>' : '');
         const ob = $('openRequest');
         if (ob) ob.addEventListener('click', () => { try { ZOHO.CRM.UI.Record.open({ Entity: 'Service_Requests', RecordID: recId }); } catch (e) { console.warn(e); } });
@@ -1381,12 +1462,13 @@
         busy = true;
         const btn = $('createBtn'), msg = $('ftrMsg');
         btn.disabled = true;
+        btn.classList.add('busy');
         btn.innerHTML = '<span class="spin" aria-hidden="true"></span>Creating';
         msg.className = 'ftr-msg'; msg.dataset.result = '1';
-        let ok = false, text = '', recId = p0 && p0.name === payload.project_name ? (p0.recordId || '') : '';
+        let ok = false, warn = false, text = '', recId = p0 && p0.name === payload.project_name ? (p0.recordId || '') : '';
         // 1. The Service Request record. No record, no project.
         if (!recId) {
-            msg.textContent = 'Saving the service request';
+            msg.textContent = 'Saving the service request.';
             const f = readForm();
             try {
                 recId = await insertRequest(ServicePlan.record(f, { name: payload.project_name, dealId: dealId, contactId: dealContactId,
@@ -1394,33 +1476,57 @@
                     dateIso: dates.svcDate.get() }));
                 savePending({ name: payload.project_name, recordId: recId });
             } catch (e) {
-                text = 'The service request was not saved: ' + String(e && e.message ? e.message : e).replace(/[.\s]*$/, '') + '. No project was created.';
+                const why = zohoText(e);
+                text = (e && e.field ? 'Zoho CRM rejected the ' + e.field + ' field.'
+                    : e && e.noAnswer ? 'Zoho CRM did not answer.'
+                    : 'Zoho CRM did not save the service request' + (why ? ': ' + why : '') + '.') + ' No project was created.';
             }
+        }
+        // A retry: the saved record gets the current answers before the project is made.
+        else {
+            msg.textContent = 'Updating the service request.';
+            try {
+                const rec = ServicePlan.record(readForm(), { name: payload.project_name, dealId: dealId, contactId: dealContactId,
+                    accountId: dealAccountId, ownerId: dealOwnerId, reportedIso: dates.reported.get(), origInstallIso: dates.origInstall.get(),
+                    dateIso: dates.svcDate.get() });
+                rec.id = recId;
+                await ZOHO.CRM.API.updateRecord({ Entity: 'Service_Requests', APIData: rec, Trigger: [] });
+            } catch (e) { console.warn('[service] update request', e); }
         }
         // 2. The project, linked back to the record.
         if (recId) {
             payload.service_request_id = recId;
-            msg.textContent = 'Creating ' + payload.project_name + ' in Zoho Projects';
+            msg.textContent = 'Creating ' + payload.project_name + ' in Zoho Projects.';
             try {
                 const res = await ZOHO.CRM.FUNCTIONS.execute('create_handoff_tasks', { arguments: JSON.stringify({ dealId: dealId, payload: JSON.stringify(payload) }) });
                 const out = res && res.details && typeof res.details.output === 'string' ? res.details.output : '';
-                if (res && res.code && String(res.code).toUpperCase() !== 'SUCCESS') text = res.message || 'The Zoho function returned an error.';
-                else if (/^Error/.test(out)) text = out;
-                else if (/^Warning/.test(out)) text = out + ' Create again to fill in what is missing.';
+                if (res && res.code && String(res.code).toUpperCase() !== 'SUCCESS') { const why = zohoText(res.message); text = 'Zoho Projects did not create the project' + (why ? ': ' + why : '') + '.'; }
+                else if (/^Error/.test(out)) { const why = zohoText(out); text = 'Zoho Projects did not create the project' + (why ? ': ' + why : '') + '.'; }
+                else if (/^Warning/.test(out)) {
+                    warn = true;
+                    const m = /(\d+) task\(s\) could not be created: (.*?)\.(?= (?:Milestones|Documents|Notes|Service request|Kick-off)|$)/.exec(out);
+                    if (m) {
+                        const names = m[2].split(';').map(x => x.replace(/^\s*\[[^\]]*\]\s*/, '').trim()).filter(Boolean);
+                        const n = +m[1];
+                        text = 'The project was created. ' + n + (n === 1 ? ' task was' : ' tasks were') + ' not added' + (names.length ? ': ' + names.join(', ') : '') + '. Create again to add ' + (n === 1 ? 'it' : 'them') + '.';
+                    } else text = 'The project was created, but not every part was added. Create again to finish it.';
+                }
                 else ok = true;
-            } catch (e) { text = 'Could not reach Zoho: ' + (e && e.message ? e.message : String(e)); }
-            if (!ok) text += ' The service request is saved; Create again finishes the project.';
+            } catch (e) { const why = zohoText(e); text = 'Zoho did not respond' + (why ? ': ' + why : '') + '.'; }
+            if (!ok && !warn) text += ' The service request is saved. Create again to finish the project.';
         }
         busy = false;
+        btn.classList.remove('busy');
         btn.innerHTML = ok ? 'Created' : 'Create Service Project';
         if (ok) {
             try { localStorage.removeItem(pendingKey()); } catch (e) {}
             (existingProjects = existingProjects || []).push(payload.project_name);
+            doneLock = { snap: stateKey(), name: payload.project_name };
             btn.disabled = true;
             await showDone(payload.project_name, recId);
-            setTimeout(() => { btn.innerHTML = 'Create Service Project'; if (!busy) gate(); }, 2500);
+            refresh();
         } else {
-            msg.className = 'ftr-msg bad';
+            msg.className = 'ftr-msg ' + (warn ? 'warn' : 'bad');
             msg.textContent = text;
             btn.disabled = false;
         }
@@ -1460,6 +1566,8 @@
     };
     const boot = async (data) => {
         dealId = (data && ((data.EntityId && data.EntityId[0]) || data.recordId)) || '';
+        booted = true;
+        refresh();
         try {
             const r = await ZOHO.CRM.CONNECTION.invoke('zoho_projects_connection', { url: 'https://projectsapi.zoho.com/restapi/portal/ironwoodstairs/users/?range=100', method: 'GET' });
             const j = parse(r);
@@ -1494,11 +1602,14 @@
                     }
                 }
             } catch (e) { console.warn('[service] deal', e); }
+            refresh();
             existingProjects = await readDealProjects();
-            if (existingProjects === null) {
+            projectsFailed = existingProjects === null;
+            const p0 = pending();
+            if (p0 && p0.recordId && !projectsFailed) {
                 const m = $('ftrMsg');
-                m.dataset.result = '1'; m.className = 'ftr-msg bad';
-                m.textContent = 'Could not read the projects on this Deal. Reopen to try again.';
+                m.dataset.result = '1'; m.className = 'ftr-msg warn';
+                m.textContent = 'A saved service request has no project yet. Create Service Project finishes it.';
             }
         }
         fillOwners();
@@ -1507,30 +1618,12 @@
     fillOwners();
     refresh();
     const start = () => {
-        if (typeof ZOHO === 'undefined') { $('ftrMsg').textContent = 'Open this from a Deal in Zoho CRM.'; return; }
+        if (typeof ZOHO === 'undefined') { booted = true; refresh(); return; }
         ZOHO.embeddedApp.on('PageLoad', boot);
         ZOHO.embeddedApp.init();
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
-</script>
-<script>
-    // AUTO SCALE (as the Handoff app): a window bigger than 1600x950 scales the page up to 1.4x.
-    (function () {
-        const BASE_W = 1600, BASE_H = 950, MAX = 1.4;
-        let last = 0;
-        const fit = () => {
-            let z = Math.min(window.innerWidth / BASE_W, window.innerHeight / BASE_H);
-            z = Math.max(1, Math.min(MAX, z));
-            z = Math.round(z * 20) / 20;
-            if (z === last) return;
-            last = z;
-            document.body.style.zoom = z === 1 ? '' : String(z);
-        };
-        fit();
-        let t = null;
-        window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fit, 120); });
-    })();
 </script>
 </body>
 </html>
