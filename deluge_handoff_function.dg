@@ -28,6 +28,19 @@ if(projectName.length() > 150)
 {
 	projectName = dealName.subString(0,150 - nameSuffix.length() - 3).trim() + " - " + nameSuffix;
 }
+// A service project (Create Service Project widget, Dec 2026) sends its whole name:
+// "SERVICE - <Deal name>", or "SERVICE 2 - <Deal name>" when the Deal already holds one. Used as
+// sent, cut to the same 150 limit; the idempotency check below matches it, so a retried service
+// create reuses only that project. A handoff sends no project_name: unchanged.
+fullNameIn = ifnull(payloadData.get("project_name"),"").trim();
+if(fullNameIn != "")
+{
+	projectName = fullNameIn;
+	if(projectName.length() > 150)
+	{
+		projectName = projectName.subString(0,150).trim();
+	}
+}
 portalId = "ironwoodstairs";
 // LIVE PROGRESS (widget v15.54): the app draws a real progress bar from these.
 // Units: 4 setup steps, every task, the kick-off mail, every attachment plus the
@@ -1906,6 +1919,19 @@ try
 		}
 		// The posts to make: [title, author and date, plain text body].
 		posts = List();
+		// Posts the widget sends first (the Service widget's "Service request"). A handoff sends none.
+		extraPosts = payloadData.get("status_posts");
+		if(extraPosts != null)
+		{
+			for each  ep in extraPosts
+			{
+				epTitle = ifnull(ep.get("title"),"").trim();
+				if(epTitle != "")
+				{
+					posts.add({"title":epTitle,"meta":ifnull(ep.get("meta"),""),"body":ifnull(ep.get("body"),"")});
+				}
+			}
+		}
 		dealDesc = ifnull(dealInfo.get("Description"),"");
 		if(dealDesc.trim() != "")
 		{
@@ -2098,6 +2124,35 @@ try
 catch (e)
 {
 	docNote = docNote + " Notes: FAILED " + e.toString();
+}
+// =====================================
+// SERVICE REQUEST RECORD (Create Service Project, Dec 2026)
+// The Service widget saves a "Service Requests" record first and sends its id. The record gets
+// the project id and its gantt link, on a new project and on a re-used one. A handoff sends no id.
+// Fail-open and reported in the result line.
+// =====================================
+srId = ifnull(payloadData.get("service_request_id"),"").toString().trim();
+if(srId != "" && newProjectId != "")
+{
+	try
+	{
+		srMap = Map();
+		srMap.put("Project_ID",newProjectId);
+		srMap.put("Project_Link","https://projects.zoho.com/portal/" + portalId + "#zp/projects/" + newProjectId + "/tasks/custom-view/1768463000003199003/gantt?group_by=none");
+		srResp = zoho.crm.updateRecord("Service_Requests",srId.toLong(),srMap);
+		if(srResp != null && srResp.get("id") != null)
+		{
+			docNote = docNote + " Service request: linked.";
+		}
+		else
+		{
+			docNote = docNote + " Service request: FAILED " + srResp.toString();
+		}
+	}
+	catch (eSr)
+	{
+		docNote = docNote + " Service request: FAILED " + eSr.toString();
+	}
 }
 msNote = msNote + docNote;
 standalone.set_handoff_progress(dealId,"8",progTotal.toString(),progTotal.toString(),"");
