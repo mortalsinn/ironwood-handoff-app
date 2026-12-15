@@ -101,6 +101,9 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   check(await owner(page, 'ownService') === 'Thomas Reid', 'stair parts only: Tom');
   check(!(await matsShown('Spindles')), 'unpicking a part hides its materials');
   await pick('Spindles', 'Metal'); await pick('Other', ''); await sleep(80);
+  check(await page.evaluate(() => !document.getElementById('partOther').classList.contains('hidden')), 'Other opens its Which part box');
+  check(/Other part/.test((await footer(page)).msg), 'Other part is required once Other is picked');
+  await type(page, 'partOther', 'Newel cap');
   check(await owner(page, 'ownService') === 'Joel Brandt', 'stairs and railing parts: Joel');
 
   // Other boxes
@@ -164,7 +167,7 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   const pages = execFileSync('pdfinfo', [pdf]).toString().match(/Pages:\s+(\d+)/)[1];
   const txt = execFileSync('pdftotext', [pdf, '-']).toString();
   check(pages === '1', 'Print fits one letter page (' + pages + ')');
-  check(/PO 4471/.test(txt) && /Drywaller dented/.test(txt) && /Loft landing/.test(txt), 'Print carries the notes and the parts');
+  check(/PO 4471/.test(txt) && /Drywaller dented/.test(txt) && /Newel cap/.test(txt) && /Loft landing/.test(txt), 'Print carries the notes and the parts');
   await page.emulateMediaType('screen');
   if (process.env.SHOTS) fs.copyFileSync(pdf, path.join(process.env.SHOTS, 'service-print.pdf'));
 
@@ -180,10 +183,10 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   check(Math.abs((pw.days || 0) - 4 / 9) < 0.01, 'Zoho task length 4 h (' + pw.days + ' days)');
   check(p.project_owner === '1003' && (p.ordered_tasks || []).filter(t => !/Invoice/.test(t.name)).every(t => t.person_responsible === '1003'), 'Joel owns the project and the service tasks');
   check(((p.ordered_tasks || []).find(t => /Invoice/.test(t.name)) || {}).person_responsible === '1004', 'Jeffery owns the invoice');
-  check(/Parts: Spindles \(metal\), Treads, risers or stringers, Other/.test(p.project_description || ''), 'description: the parts');
+  check(/Parts: Spindles \(metal\), Treads, risers or stringers, Other: Newel cap/.test(p.project_description || ''), 'description: the parts');
   check(/Reported by: Builder \(Sam, Brookfield site super, 403-555-0100\)/.test(p.project_description || '') && /Likely cause: Other trades \(Drywaller dented two spindles\)/.test(p.project_description || '') && /Billing\nCharge\nPO 4471/.test(p.project_description || ''), 'description: caller, cause and billing notes');
   check(rec.Caller_Details === 'Sam, Brookfield site super, 403-555-0100' && rec.Cause_Details === 'Drywaller dented two spindles' && rec.Billing_Notes === 'PO 4471'
-    && rec.Product_Details === 'Spindles (metal)\nTreads, risers or stringers\nOther' && JSON.stringify(rec.Product) === '["Wood railing","Stairs","Other"]' && rec.Other_Details === 'Area: Loft landing' && rec.Preferred_Date === '2026-12-30' && rec.Estimated_Hours === 4, 'Service Request record: every note and detail field');
+    && rec.Product_Details === 'Spindles (metal)\nTreads, risers or stringers\nOther: Newel cap' && JSON.stringify(rec.Product) === '["Wood railing","Stairs","Other"]' && rec.Other_Details === 'Area: Loft landing' && rec.Preferred_Date === '2026-12-30' && rec.Estimated_Hours === 4, 'Service Request record: every note and detail field');
   check(/Project created/.test(res.msg) && res.off && /Created/.test(res.btn), 'Created shown, button locked');
 
   // Created lock holds until an answer changes, then SERVICE 2

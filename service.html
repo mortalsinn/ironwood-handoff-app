@@ -66,6 +66,9 @@
         .parts { display: flex; flex-wrap: wrap; gap: 8px 10px; }
         .part { display: inline-flex; align-items: center; gap: 6px; }
         .part .mats .choice { height: 24px; padding: 0 10px; font-size: 12.5px; }
+        .part .part-other { width: 240px; max-width: 100%; height: 30px; }
+        .part:has(.part-other:not(.hidden)) { flex: 1 1 320px; }
+        .part:has(.part-other:not(.hidden)) .part-other { flex: 1 1 auto; }
         textarea, .num, select { width: 100%; padding: 8px 10px; border-radius: 6px; background: var(--c-bg); border: 1px solid var(--c-line-2); outline: none; }
         textarea { min-height: 64px; resize: vertical; line-height: 1.45; }
         textarea:focus, .num:focus, select:focus { border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-focus); }
@@ -1178,7 +1181,8 @@
             ],
             partOf: (name) => ServicePlan.PARTS.find(x => x.name === name) || {},
             // "Spindles (metal)", "Other: newel cap".
-            partLine: (f, p) => p.name + (p.mat ? ' (' + p.mat.toLowerCase() + ')' : ''),
+            partLine: (f, p) => p.name === 'Other' ? 'Other' + (String(f.partOther || '').trim() ? ': ' + String(f.partOther).trim() : '')
+                : p.name + (p.mat ? ' (' + p.mat.toLowerCase() + ')' : ''),
             // The railing is full metal when its handrail, posts, wall rail or glass frame are metal and
             // none of them is wood. Spindles alone do not decide: metal spindles go in wood railings too.
             fullMetal: (parts) => {
@@ -1299,6 +1303,7 @@
                 const m = [];
                 if (!f.reportedBy) m.push('Reported by');
                 if (!(f.parts || []).length) m.push('What needs service');
+                if ((f.parts || []).some(p => p.name === 'Other') && !String(f.partOther || '').trim()) m.push('Other part');
                 (f.parts || []).forEach(p => { if (ServicePlan.partOf(p.name).mats && ServicePlan.partOf(p.name).mats.length && !p.mat) m.push(p.name + (p.name === 'Glass panels' ? ' frame' : ' material')); });
                 if (!String(f.site || '').trim()) m.push('Site address');
                 if (!String(f.work || '').trim()) m.push('What needs doing');
@@ -1382,6 +1387,7 @@
         + '<label class="choice"><input type="checkbox" name="part" value="' + esc(p.name) + '">' + esc(p.name) + '</label>'
         + (p.mats.length ? '<div class="choices mats hidden" role="radiogroup" aria-label="' + esc(p.name) + ' material">'
             + p.mats.map(m => '<label class="choice"><input type="radio" name="mat' + i + '" value="' + esc(m) + '">' + esc(m) + '</label>').join('') + '</div>' : '')
+        + (p.other ? '<input id="partOther" class="txt part-other hidden" type="text" maxlength="80" aria-label="Which part" placeholder="Which part: newel cap, bracket">' : '')
         + '</div>').join('');
     const GROUP_LABELS = { reportedBy: 'Reported by', urgency: 'Urgency', area: 'Area', type: 'Service type', cause: 'Likely cause',
                            billing: 'Billing', materials: 'Materials needed', materialFrom: 'Source' };
@@ -1543,7 +1549,7 @@
         contactName: $('contactName').value, contactPhone: $('contactPhone').value, site: $('siteAddress').value, access: $('access').value,
         areas: Array.from(document.querySelectorAll('input[name="area"]:checked')).map(i => i.value),
         area: (document.querySelector('input[name="area"]:checked') || {}).value || '', location: $('location').value,
-        parts: partsPicked(),
+        parts: partsPicked(), partOther: $('partOther').value,
         origInstallLabel: dayLabel(dates.origInstall.get()),
         type: val('type') || 'Other', work: $('work').value, cause: val('cause'),
         billing: val('billing'), materials: val('materials') || 'No', materialList: $('materialList').value, materialFrom: val('materialFrom'),
@@ -1599,6 +1605,10 @@
             $(k + 'Notes').setAttribute('placeholder', hint);
             if (picked && !was && booted && document.activeElement && document.activeElement.name === k) $(k + 'Notes').focus();
         });
+        const otherOn = !!document.querySelector('input[name="part"][value="Other"]:checked');
+        const otherWas = !$('partOther').classList.contains('hidden');
+        $('partOther').classList.toggle('hidden', !otherOn);
+        if (otherOn && !otherWas && booted) $('partOther').focus();
         document.querySelectorAll('.part').forEach(row => {
             const on = row.querySelector('input[name="part"]').checked, mats = row.querySelector('.mats');
             if (mats) {
@@ -1643,7 +1653,7 @@
     };
     const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     // Where each required answer is: a field to focus, or a choice group (its first choice).
-    const JUMP = { 'Reported by': '[data-choices="reportedBy"]', 'What needs service': '#parts', 'Site address': '#siteAddress', 'What needs doing': '#work', 'Billing': '[data-choices="billing"]',
+    const JUMP = { 'Reported by': '[data-choices="reportedBy"]', 'What needs service': '#parts', 'Other part': '#partOther', 'Site address': '#siteAddress', 'What needs doing': '#work', 'Billing': '[data-choices="billing"]',
                    'Materials list': '#materialList', 'Source': '[data-choices="materialFrom"]', 'Crew size': '#crew', 'Estimated hours': '#hours',
                    'Preferred service date': '.date-wrap[data-date="svcDate"] .pref-btn' };
     const jumpSel = (n) => JUMP[n] || (/ (material|frame)$/.test(n) ? '.part[data-part="' + n.replace(/ (material|frame)$/, '') + '"] .mats' : '');
@@ -1803,7 +1813,7 @@
             + ServicePlan.PARTS.map(pt => { const got = (f.parts || []).find(x => x.name === pt.name);
                 return '<span><span class="ps-cb' + (got ? ' on' : '') + '"></span>' + e(pt.name)
                     + (pt.mats.length ? ' (' + pt.mats.map(m => '<span class="ps-cb' + (got && got.mat === m ? ' on' : '') + '"></span>' + e(m)).join(' ') + ')' : '')
-                    + (pt.other ? '<span class="ps-line"></span>' : '') + '</span>'; }).join('')
+                    + (pt.other ? (String(f.partOther || '').trim() && got ? ': ' + e(f.partOther) : '<span class="ps-line"></span>') : '') + '</span>'; }).join('')
             + '</span></div>'
             + '</div>'
             + '<div class="ps-sec">Service</div><div class="ps-grid">'
