@@ -36,13 +36,25 @@ test('service tasks: one owner; the work, and the final invoice on a charged ser
     assert.equal(perform.unit, 'hrs'); assert.equal(perform.amount, 2.5); assert.equal(perform.site, true); assert.equal(perform.esa, true);
 });
 
-test('the service owner by product: Tom stairs, Jeffery metal, Joel other railings', () => {
-    assert.deepEqual(plain(P.ownerTerms(['Stairs'])), ['thomas', 'tom']);
-    assert.deepEqual(plain(P.ownerTerms(['Metal railing'])), ['jeffery', 'jeffrey']);
-    ['Wood railing', 'Glass railing', 'Wall rail', 'Other'].forEach(p => assert.deepEqual(plain(P.ownerTerms([p])), ['joel'], p));
-    assert.deepEqual(plain(P.ownerTerms(['Wood railing', 'Glass railing'])), ['joel']);
-    assert.deepEqual(plain(P.ownerTerms(['Stairs', 'Metal railing'])), ['joel']);     // mixed: Joel, changeable on screen
-    assert.deepEqual(plain(P.ownerTerms([])), ['joel']);
+test('the service owner from the parts: Tom stairs only, Jeffery full metal, Joel the rest', () => {
+    const own = (parts) => plain(P.ownerTerms(parts));
+    assert.deepEqual(own([{ name: 'Treads, risers or stringers', mat: '' }]), ['thomas', 'tom']);
+    assert.deepEqual(own([{ name: 'Handrail', mat: 'Metal' }, { name: 'Spindles', mat: 'Metal' }]), ['jeffery', 'jeffrey']);
+    assert.deepEqual(own([{ name: 'Posts', mat: 'Metal' }]), ['jeffery', 'jeffrey']);
+    assert.deepEqual(own([{ name: 'Glass panels', mat: 'Metal frame' }]), ['jeffery', 'jeffrey']);
+    assert.deepEqual(own([{ name: 'Wall rail', mat: 'Metal' }]), ['jeffery', 'jeffrey']);
+    // Metal spindles go in wood railings too: spindles alone are Joel's.
+    assert.deepEqual(own([{ name: 'Spindles', mat: 'Metal' }]), ['joel']);
+    assert.deepEqual(own([{ name: 'Handrail', mat: 'Wood' }, { name: 'Spindles', mat: 'Metal' }]), ['joel']);
+    assert.deepEqual(own([{ name: 'Glass panels', mat: 'Wood frame' }]), ['joel']);
+    assert.deepEqual(own([{ name: 'Handrail', mat: 'Metal' }, { name: 'Posts', mat: 'Wood' }]), ['joel']);
+    assert.deepEqual(own([{ name: 'Handrail', mat: 'Metal' }, { name: 'Treads, risers or stringers', mat: '' }]), ['joel']);   // mixed: Joel, changeable
+    assert.deepEqual(own([]), ['joel']);
+    // The CRM Product picklist follows the parts.
+    assert.deepEqual(plain(P.products({ parts: [{ name: 'Spindles', mat: 'Metal' }, { name: 'Handrail', mat: 'Wood' }, { name: 'Treads, risers or stringers', mat: '' }] })), ['Wood railing', 'Stairs']);
+    assert.deepEqual(plain(P.products({ parts: [{ name: 'Handrail', mat: 'Metal' }, { name: 'Glass panels', mat: 'Metal frame' }] })), ['Metal railing', 'Glass railing']);
+    // A part with materials needs one picked.
+    assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', parts: [{ name: 'Spindles', mat: '' }] }))), ['Spindles material']);
     // The project and its milestone belong to the service owner; no Schedule or Materials owner remains.
     assert.ok(/const owner = ownerOf\('SERVICE'\);/.test(svc));
     assert.ok(!/ownSchedule|ownMaterials/.test(svc));
@@ -73,13 +85,13 @@ test('service tags, description sections and the request post', () => {
     const full = Object.assign({}, base, {
         reportedBy: 'Builder', reportedLabel: 'Tue, Dec 15, 2026', urgency: 'Urgent',
         contactName: 'Dana Fox', contactPhone: '403-555-0142', site: '12 Elm St SW', access: 'Lockbox 4412',
-        area: 'Main stair', location: 'Upper landing', product: ['Wood railing', 'Stairs'], origInstallLabel: 'Thu, Jun 25, 2026',
+        area: 'Main stair', location: 'Upper landing', parts: [{ name: 'Spindles', mat: 'Metal' }, { name: 'Treads, risers or stringers', mat: '' }], partNotes: '2 spindles, upper landing', origInstallLabel: 'Thu, Jun 25, 2026',
         work: 'Loose baluster\nRe-pin', cause: 'Workmanship', dateLabel: 'Wed, Dec 23, 2026',
         materials: 'Yes', materialList: 'Oak baluster', materialFrom: 'Wood shop', specs: 'Match stain' });
     assert.equal(P.description(full), [
         'Request\nReported by: Builder\nDate reported: Tue, Dec 15, 2026\nUrgency: Urgent',
         'Contact & Site\nContact: Dana Fox, 403-555-0142\nSite: 12 Elm St SW\nAccess:\nLockbox 4412',
-        'What & Where\nArea: Main stair, Upper landing\nProduct: Wood railing, Stairs\nOriginal install: Thu, Jun 25, 2026',
+        'What & Where\nArea: Main stair, Upper landing\nParts: Spindles (metal), Treads, risers or stringers\nPart details: 2 spindles, upper landing\nOriginal install: Thu, Jun 25, 2026',
         'Service\nType: Repair\nWhat needs doing:\nLoose baluster\nRe-pin\nLikely cause: Workmanship\nPreferred date: Wed, Dec 23, 2026',
         'Billing\nCharge',
         'Materials\nFrom the wood shop\nOak baluster',
@@ -89,8 +101,8 @@ test('service tags, description sections and the request post', () => {
     const bare = P.description(Object.assign({}, base, { materials: 'No', site: '12 Elm St SW' }));
     assert.equal(bare, 'Contact & Site\nSite: 12 Elm St SW\n\nService\nType: Repair\nWhat needs doing:\nFix it\n\nBilling\nCharge\n\nMaterials\nNone (labour only)\n\nLabour\nCrew of 2, 3 h estimated');
     assert.equal(P.requestMeta(full), 'Reported by Builder, Tue, Dec 15, 2026, Urgent');
-    assert.deepEqual(plain(P.missing({ materials: 'Yes' })), ['Reported by', 'Site address', 'What needs doing', 'Billing', 'Materials list', 'Source', 'Crew size', 'Estimated hours', 'Preferred service date']);
-    assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20' }))), []);
+    assert.deepEqual(plain(P.missing({ materials: 'Yes' })), ['Reported by', 'What needs service', 'Site address', 'What needs doing', 'Billing', 'Materials list', 'Source', 'Crew size', 'Estimated hours', 'Preferred service date']);
+    assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', parts: [{ name: 'Handrail', mat: 'Wood' }] }))), []);
 });
 
 test('the function takes a service project name as sent; a handoff is unchanged', () => {
@@ -108,13 +120,13 @@ test('the function posts the widget Status posts first; a handoff sends none', (
 
 test('the Service Requests record: every answer, the Deal links, empty ones left out', () => {
     const f = Object.assign({}, base, { reportedBy: 'Builder', urgency: 'Urgent', contactName: 'Dana Fox', contactPhone: '403-555-0142', site: '12 Elm St SW',
-        access: 'Lockbox', area: 'Main stair', location: 'Upper landing', product: ['Wood railing', 'Stairs'], work: 'Fix it', cause: 'Workmanship',
+        access: 'Lockbox', area: 'Main stair', location: 'Upper landing', parts: [{ name: 'Handrail', mat: 'Wood' }, { name: 'Treads, risers or stringers', mat: '' }], work: 'Fix it', cause: 'Workmanship',
         materials: 'Yes', materialList: 'Oak baluster', materialFrom: 'Wood shop', crew: '2', hours: '3.5', specs: 'Match stain' });
     const r = plain(P.record(f, { name: 'SERVICE - X', dealId: '11', contactId: '22', accountId: '33', ownerId: '44', reportedIso: '2026-12-15', origInstallIso: '2026-06-25', dateIso: '2026-12-23' }));
     assert.deepEqual(r, { Name: 'SERVICE - X', Deal: { id: '11' }, Contact: { id: '22' }, Account: { id: '33' }, Owner: { id: '44' }, Status: 'Requested',
         Billing: 'Charge', Service_Type: 'Repair', Reported_By: 'Builder', Date_Reported: '2026-12-15', Urgency: 'Urgent', On_site_Contact: 'Dana Fox',
         Site_Phone: '403-555-0142', Site_Address: '12 Elm St SW', Site_Access: 'Lockbox', Area: 'Main stair', Location: 'Upper landing',
-        Product: ['Wood railing', 'Stairs'], Original_Install_Date: '2026-06-25', What_Needs_Doing: 'Fix it', Likely_Cause: 'Workmanship',
+        Product: ['Wood railing', 'Stairs'], Product_Details: 'Handrail (wood)\nTreads, risers or stringers', Original_Install_Date: '2026-06-25', What_Needs_Doing: 'Fix it', Likely_Cause: 'Workmanship',
         Materials_Needed: 'Yes', Materials: 'Oak baluster', Material_From: 'Wood shop', Crew_Size: 2, Estimated_Hours: 3.5, Shop_Instructions: 'Match stain',
         Preferred_Date: '2026-12-23' });
     const bare = plain(P.record(Object.assign({}, base, { materials: 'No' }), { name: 'SERVICE - X', dealId: '11' }));
@@ -122,7 +134,8 @@ test('the Service Requests record: every answer, the Deal links, empty ones left
     // Every field name is one of the module's.
     const FIELDS = ['Name', 'Deal', 'Contact', 'Account', 'Owner', 'Status', 'Billing', 'Service_Type', 'Reported_By', 'Date_Reported', 'Urgency', 'On_site_Contact',
         'Site_Phone', 'Site_Address', 'Site_Access', 'Area', 'Location', 'Product', 'Original_Install_Date', 'What_Needs_Doing', 'Likely_Cause', 'Materials_Needed',
-        'Materials', 'Material_From', 'Crew_Size', 'Estimated_Hours', 'Shop_Instructions', 'Preferred_Date', 'Project_ID', 'Project_Link'];
+        'Materials', 'Material_From', 'Crew_Size', 'Estimated_Hours', 'Shop_Instructions', 'Preferred_Date', 'Project_ID', 'Project_Link',
+        'Product_Details', 'Other_Details', 'Caller_Details', 'Cause_Details', 'Billing_Notes'];
     Object.keys(r).forEach(k => assert.ok(FIELDS.indexOf(k) !== -1, k));
     // The widget saves the record before the project and never creates a project without it.
     assert.ok(svc.indexOf("insertRequest(ServicePlan.record(") < svc.indexOf("payload.service_request_id = recId;"));
@@ -156,20 +169,21 @@ test('the Service widget puts its project in the Service group; a handoff sends 
 });
 
 test('an "Other" answer and the notes under a choice carry what was typed', () => {
-    const f = { reportedBy: 'Other trade', area: 'Other', location: 'Upper hall', product: ['Stairs', 'Other'], type: 'Other', cause: 'Other trades',
+    const f = { reportedBy: 'Other trade', area: 'Other', location: 'Upper hall', parts: [{ name: 'Treads, risers or stringers', mat: '' }, { name: 'Other', mat: '' }], partOther: 'Newel cap', type: 'Other', cause: 'Other trades',
                 work: 'Fix it', billing: 'Charge', materials: 'No', crew: '1', hours: '2', site: '1 Elm St',
-                other: { area: 'Loft landing', product: 'Newel cap', type: 'Touch-up' },
+                other: { area: 'Loft landing', type: 'Touch-up' },
                 notes: { reportedBy: 'Painter, Sam 403-555-0100', cause: 'Drywaller dented the spindles', billing: 'PO 4471' } };
     const d = P.description(f);
     assert.ok(d.includes('Reported by: Other trade (Painter, Sam 403-555-0100)'));
     assert.ok(d.includes('Area: Other (Loft landing), Upper hall'));
-    assert.ok(d.includes('Product: Stairs, Other (Newel cap)'));
+    assert.ok(d.includes('Parts: Treads, risers or stringers, Other: Newel cap'), d);
     assert.ok(d.includes('Type: Other (Touch-up)'));
     assert.ok(d.includes('Likely cause: Other trades (Drywaller dented the spindles)'));
     assert.ok(d.includes('Billing\nCharge\nPO 4471'));
     assert.equal(P.requestMeta(f), 'Reported by Other trade (Painter, Sam 403-555-0100)');
     const r = P.record(f, { name: 'SERVICE - X' });
-    assert.equal(r.Other_Details, 'Area: Loft landing\nProduct: Newel cap\nService type: Touch-up');
+    assert.equal(r.Other_Details, 'Area: Loft landing\nService type: Touch-up');
+    assert.equal(r.Product_Details, 'Treads, risers or stringers\nOther: Newel cap');
     assert.equal(r.Caller_Details, 'Painter, Sam 403-555-0100');
     assert.equal(r.Cause_Details, 'Drywaller dented the spindles');
     assert.equal(r.Billing_Notes, 'PO 4471');
@@ -205,13 +219,11 @@ test('the assignment email says what was assigned: service or first task, never 
     assert.ok(/job_address: String\(f\.site \|\| ''\)\.trim\(\),/.test(svc));
 });
 
-test('each product picked carries its details: description, Product Details on the record', () => {
-    const f = { reportedBy: 'Customer', product: ['Wood railing', 'Stairs'], productDetails: { 'Wood railing': 'Oak handrail, square spindles', 'Stairs': 'Oak treads' },
-                type: 'Repair', work: 'Fix it', billing: 'Charge', materials: 'No', crew: '1', hours: '2', site: '1 Elm St' };
-    assert.ok(P.description(f).includes('Product: Wood railing (Oak handrail, square spindles), Stairs (Oak treads)'));
-    assert.equal(P.record(f, { name: 'X' }).Product_Details, 'Wood railing: Oak handrail, square spindles\nStairs: Oak treads');
-    assert.equal(P.record(Object.assign({}, f, { productDetails: {} }), { name: 'X' }).Product_Details, undefined);
-    assert.ok(/class="txt prod-det"/.test(svc) && /' details<\/label>/.test(svc));
+test('the parts on screen: a row per part, materials once picked, notes and Other', () => {
+    assert.ok(/\$\('parts'\)\.innerHTML = ServicePlan\.PARTS\.map/.test(svc));
+    assert.ok(/id="partNotes"/.test(svc) && /id="partOther"/.test(svc));
+    assert.ok(!/data-choices="product"/.test(svc), 'the Product buttons are gone');
+    assert.deepEqual(plain(P.PARTS.map(p => p.name)), ['Handrail', 'Posts', 'Spindles', 'Glass panels', 'Wall rail', 'Treads, risers or stringers', 'Other']);
 });
 
 test('when each task runs: the work on the service date at its own hours, never stretched', () => {
@@ -272,4 +284,8 @@ test('when each task runs: the work on the service date at its own hours, never 
             assert.equal(t.start % 15, 0, 'quarter hour start ' + d + ' ' + h + ' row ' + i); });
         const mm = x.at('Order/Manufacture Materials'); assert.ok(mm.keptDays === 2 || /warn/.test(x.w.fit[0]), 'materials 2 days or a warning ' + d);
     }));
+});
+
+test('glass panels ask for the frame, by name', () => {
+    assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', parts: [{ name: 'Glass panels', mat: '' }] }))), ['Glass panels frame']);
 });

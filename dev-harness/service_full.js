@@ -51,7 +51,7 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   check(links.length >= 6 && links.indexOf('What needs doing') !== -1, 'required list items are links: ' + links.join(', '));
   for (const [go, want] of [['What needs doing', 'work'], ['Crew size', 'crew'], ['Preferred service date', 'svcDateBtn'], ['Reported by', 'reportedBy']]) {
     await page.evaluate((go) => document.querySelector('#ftrMsg .ftr-jump[data-go="' + go + '"]').click(), go);
-    await sleep(450);
+    await sleep(900);
     const got = await page.evaluate(() => { const a = document.activeElement; const r = a.getBoundingClientRect(); const main = document.querySelector('.svc-main').getBoundingClientRect();
       return { id: a.id || a.name, inView: r.top >= main.top - 1 && r.bottom <= main.bottom + 1 }; });
     check(got.id === want && got.inView, 'link "' + go + '" scrolls to and focuses its question (' + got.id + ', in view ' + got.inView + ')');
@@ -70,18 +70,30 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   await type(page, 'causeNotes', 'Drywaller dented two spindles');
   await type(page, 'billingNotes', 'PO 4471');
 
-  // Product: a details box for each product picked, closed again when unpicked
-  await click(page, 'product', 'Wood railing'); await click(page, 'product', 'Stairs'); await sleep(100);
-  const prodBoxes = await page.evaluate(() => Array.from(document.querySelectorAll('.prod-box')).filter(b => !b.classList.contains('hidden')).map(b => b.getAttribute('data-prod')));
-  check(JSON.stringify(prodBoxes) === '["Wood railing","Stairs"]', 'product boxes open for the products picked: ' + prodBoxes.join(', '));
-  await page.evaluate(() => { const set = (v, t) => { const i = document.querySelector('.prod-det[data-prod="' + v + '"]'); i.value = t; i.dispatchEvent(new Event('input', { bubbles: true })); };
-    set('Wood railing', 'Oak handrail, 1-1/4" square spindles'); set('Stairs', 'Oak treads, open stringer'); });
-  check(await owner(page, 'ownService') === 'Joel Brandt', 'mixed products: service owner Joel');
-  await click(page, 'product', 'Wood railing'); await sleep(80);
-  check(await owner(page, 'ownService') === 'Thomas Reid', 'stairs only: service owner Tom');
-  await click(page, 'product', 'Stairs'); await click(page, 'product', 'Metal railing'); await sleep(80);
-  check(await owner(page, 'ownService') === 'Jeffery Chan', 'metal only: service owner Jeffery');
-  await click(page, 'product', 'Metal railing'); await click(page, 'product', 'Wood railing'); await click(page, 'product', 'Stairs'); await sleep(80);
+  // What needs service: materials show once a part is picked; the owner follows the parts
+  const pick = (name, mat) => page.evaluate((name, mat) => { const row = document.querySelector('.part[data-part="' + name + '"]');
+    const box = row.querySelector('input[name="part"]'); if (mat === null) { box.click(); return; } if (!box.checked) box.click();
+    if (mat) row.querySelector('.mats input[value="' + mat + '"]').click(); }, name, mat);
+  const matsShown = (name) => page.evaluate((name) => { const m = document.querySelector('.part[data-part="' + name + '"] .mats'); return !!m && !m.classList.contains('hidden'); }, name);
+  check(!(await matsShown('Spindles')), 'materials hidden until the part is picked');
+  await pick('Spindles', ''); await sleep(80);
+  check(await matsShown('Spindles'), 'Spindles picked: Wood / Metal show');
+  ft = await footer(page);
+  check(/Spindles material/.test(ft.msg), 'a part without its material is listed as required: ' + ft.msg);
+  await pick('Spindles', 'Metal'); await sleep(80);
+  check(await owner(page, 'ownService') === 'Joel Brandt', 'metal spindles only: Joel (they go in wood railings too)');
+  await pick('Handrail', 'Metal'); await sleep(80);
+  check(await owner(page, 'ownService') === 'Jeffery Chan', 'metal handrail and spindles: full metal, Jeffery');
+  await pick('Handrail', 'Wood'); await sleep(80);
+  check(await owner(page, 'ownService') === 'Joel Brandt', 'wood handrail, metal spindles: Joel');
+  await pick('Handrail', null); await pick('Spindles', null); await pick('Treads, risers or stringers', ''); await sleep(80);
+  check(await owner(page, 'ownService') === 'Thomas Reid', 'stair parts only: Tom');
+  check(!(await matsShown('Spindles')), 'unpicking a part hides its materials');
+  await pick('Spindles', 'Metal'); await pick('Other', ''); await sleep(80);
+  check(await shown(page, 'partOtherBox'), 'Other part opens its box');
+  await type(page, 'partOther', 'Newel cap');
+  await type(page, 'partNotes', '2 black metal spindles, upper landing; tread 3 squeaks');
+  check(await owner(page, 'ownService') === 'Joel Brandt', 'stairs and railing parts: Joel');
 
   // Other boxes
   await click(page, 'area', 'Other'); await sleep(80);
@@ -140,7 +152,7 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   const pages = execFileSync('pdfinfo', [pdf]).toString().match(/Pages:\s+(\d+)/)[1];
   const txt = execFileSync('pdftotext', [pdf, '-']).toString();
   check(pages === '1', 'Print fits one letter page (' + pages + ')');
-  check(/PO 4471/.test(txt) && /Drywaller dented/.test(txt) && /Oak treads, open stringer/.test(txt) && /Loft landing/.test(txt), 'Print carries the notes and product details');
+  check(/PO 4471/.test(txt) && /Drywaller dented/.test(txt) && /tread 3 squeaks/.test(txt) && /Newel cap/.test(txt) && /Loft landing/.test(txt), 'Print carries the notes and the parts');
   await page.emulateMediaType('screen');
   if (process.env.SHOTS) fs.copyFileSync(pdf, path.join(process.env.SHOTS, 'service-print.pdf'));
 
@@ -156,10 +168,10 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   check(Math.abs((pw.days || 0) - 4 / 9) < 0.01, 'Zoho task length 4 h (' + pw.days + ' days)');
   check(p.project_owner === '1003' && (p.ordered_tasks || []).filter(t => !/Invoice/.test(t.name)).every(t => t.person_responsible === '1003'), 'Joel owns the project and the service tasks');
   check(((p.ordered_tasks || []).find(t => /Invoice/.test(t.name)) || {}).person_responsible === '1004', 'Jeffery owns the invoice');
-  check(/Product: Wood railing \(Oak handrail, 1-1\/4" square spindles\), Stairs \(Oak treads, open stringer\)/.test(p.project_description || ''), 'description: product details');
+  check(/Parts: Spindles \(metal\), Treads, risers or stringers, Other: Newel cap/.test(p.project_description || '') && /Part details: 2 black metal spindles/.test(p.project_description || ''), 'description: parts and details');
   check(/Reported by: Builder \(Sam, Brookfield site super, 403-555-0100\)/.test(p.project_description || '') && /Likely cause: Other trades \(Drywaller dented two spindles\)/.test(p.project_description || '') && /Billing\nCharge\nPO 4471/.test(p.project_description || ''), 'description: caller, cause and billing notes');
   check(rec.Caller_Details === 'Sam, Brookfield site super, 403-555-0100' && rec.Cause_Details === 'Drywaller dented two spindles' && rec.Billing_Notes === 'PO 4471'
-    && /Wood railing: Oak handrail/.test(rec.Product_Details || '') && rec.Other_Details === 'Area: Loft landing' && rec.Preferred_Date === '2026-12-30' && rec.Estimated_Hours === 4, 'Service Request record: every note and detail field');
+    && /Spindles \(metal\)\nTreads, risers or stringers\nOther: Newel cap\nDetails: 2 black metal spindles/.test(rec.Product_Details || '') && JSON.stringify(rec.Product) === '["Wood railing","Stairs","Other"]' && rec.Other_Details === 'Area: Loft landing' && rec.Preferred_Date === '2026-12-30' && rec.Estimated_Hours === 4, 'Service Request record: every note and detail field');
   check(/Project created/.test(res.msg) && res.off && /Created/.test(res.btn), 'Created shown, button locked');
 
   // Created lock holds until an answer changes, then SERVICE 2

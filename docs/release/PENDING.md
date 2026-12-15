@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 97 | 2026-12-15 | Service form: What needs service (widget) | Improvement | Jeff: "Wood railing" and "Glass railing" were unclear (a wood railing can have metal spindles; glass sits in a wood or metal frame). Product is replaced by "What needs service": pick each part (Handrail, Posts, Spindles, Glass panels, Wall rail, Treads, risers or stringers, Other), then what it is made of (Wood or Metal; glass: Wood frame or Metal frame), plus one "Describe the parts" box. The service owner follows the parts: only stair parts Tom; a full metal railing (metal handrail, posts, wall rail or glass frame, none wood) Jeffery; anything else Joel (metal spindles on a wood railing included). The CRM Product picklist is filled from the parts; the parts and details go to Product Details, the description, the Status post and the printout. Also: the required list in the footer never starts a line with a comma; the definitions for each service type sit behind its info button. | |
 
 ## Workflow (no change to the live product)
 

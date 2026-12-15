@@ -15,7 +15,12 @@ const fill = (page, o) => page.evaluate(async (o) => {
   const pick = (n, v) => { const i = document.querySelector('input[name="' + n + '"][value="' + v + '"]'); if (i && !i.checked) i.click(); };
   const type = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
   ['reportedBy', 'urgency', 'area', 'type', 'cause', 'billing', 'materials', 'materialFrom'].forEach(n => { if (o[n]) pick(n, o[n]); });
-  (o.product || []).forEach(v => pick('product', v));
+  // What needs service: each part, then its material (a wood handrail when the case names none).
+  (o.parts || [{ name: 'Handrail', mat: 'Wood' }]).forEach(pt => {
+    const row = document.querySelector('.part[data-part="' + pt.name + '"]');
+    const box = row.querySelector('input[name="part"]'); if (!box.checked) box.click();
+    if (pt.mat) { const m = row.querySelector('.mats input[value="' + pt.mat + '"]'); if (m && !m.checked) m.click(); }
+  });
   ['contactName', 'contactPhone', 'siteAddress', 'access', 'location', 'work', 'materialList', 'crew', 'hours', 'specs'].forEach(id => { if (o[id] != null) type(id, o[id]); });
   await new Promise(r => setTimeout(r, 300));
 }, o);
@@ -36,7 +41,7 @@ const pickDate = async (page, id, iso) => {
   await sleep(200);
 };
 const FULL = { reportedBy: 'Builder', urgency: 'Urgent', access: 'Lockbox 4412. Call Dana first.', area: 'Main stair', location: 'Upper landing',
-  product: ['Wood railing', 'Stairs'], type: 'Repair', work: 'Two balusters loose on the upper landing.\nRe-glue and re-pin.', cause: 'Workmanship',
+  parts: [{ name: 'Spindles', mat: 'Wood' }, { name: 'Treads, risers or stringers' }], type: 'Repair', work: 'Two balusters loose on the upper landing.\nRe-glue and re-pin.', cause: 'Workmanship',
   billing: 'Charge', materials: 'Yes', materialList: 'Oak balusters x2\nBrass pins', materialFrom: 'Wood shop', crew: '2', hours: '3', specs: 'Match the stain on site.' };
 const REQ = { reportedBy: 'Customer' };
 const create = async (page) => {
@@ -91,7 +96,7 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   const sections = p ? p.project_description.split('\n\n').map(x => x.split('\n')[0]) : [];
   check(JSON.stringify(sections) === JSON.stringify(['Request', 'Contact & Site', 'What & Where', 'Service', 'Billing', 'Materials', 'Labour', 'Specs & Shop Instructions']), 'description sections: ' + sections.join(' | '));
   check(p && /Reported by: Builder\n/.test(p.project_description) && /Contact: Dana Fox, 403-555-0142/.test(p.project_description) && /Area: Main stair, Upper landing/.test(p.project_description)
-    && /Product: Wood railing, Stairs/.test(p.project_description) && /Original install: Thu, Jun 25, 2026/.test(p.project_description) && /Likely cause: Workmanship/.test(p.project_description)
+    && /Parts: Spindles \(wood\), Treads, risers or stringers/.test(p.project_description) && /Original install: Thu, Jun 25, 2026/.test(p.project_description) && /Likely cause: Workmanship/.test(p.project_description)
     && /Urgency: Urgent/.test(p.project_description) && !/\\n/.test(p.project_description), 'description has every answer, real line breaks');
   check(p && p.status_posts && p.status_posts.length === 1 && p.status_posts[0].title === 'Service request' && p.status_posts[0].body === p.project_description
     && /^Reported by Builder, /.test(p.status_posts[0].meta), 'Service request Status post: ' + (p && p.status_posts && p.status_posts[0].meta));
@@ -112,14 +117,14 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   r = await create(page); p = r.p;
   check(p && JSON.stringify(names(p)) === JSON.stringify(['[Service] Perform Service Work (crew of 1)', '[Service] Follow Up with Customer']), 'labour only, no charge: ' + (p && names(p).join(' | ')));
   check(p && JSON.stringify(p.project_tags.map(t => t.name)) === '["Service","No Charge"]', 'tags: Service, No Charge');
-  check(p && /Materials\nNone \(labour only\)/.test(p.project_description) && /Billing\nNo charge/.test(p.project_description) && !/What & Where/.test(p.project_description), 'description: labour only, no charge, empty sections left out');
+  check(p && /Materials\nNone \(labour only\)/.test(p.project_description) && /Billing\nNo charge/.test(p.project_description) && /What & Where\nParts: Handrail \(wood\)\n\n/.test(p.project_description) && !/Contact: |Location|Access:/.test(p.project_description.replace(/Contact & Site/, '')), 'description: labour only, no charge, empty answers left out');
   if (p) fs.writeFileSync(path.join(tmp, 'service-labour.json'), JSON.stringify(p));
   await browser.close();
 
   // 3. Metal shop materials; the Deal already has a service project: SERVICE 2.
   ({ browser, page, logs } = await h.open({ file: FILE, nowMs: Date.UTC(2026, 11, 15, 16, 0), stub: { dealId: '9001', deal: DEAL, projects: [{ name: 'Test Customer - RAIL - 12 Test St SW - Production' }, { name: 'SERVICE - Test Customer - RAIL - 12 Test St SW' }] } }));
   await sleep(500);
-  await fill(page, { reportedBy: 'Ironwood staff', billing: 'Charge', work: 'Replace a bent post.', materials: 'Yes', materialList: '42" post', materialFrom: 'Metal shop', crew: '2', hours: '4', product: ['Metal railing'] });
+  await fill(page, { reportedBy: 'Ironwood staff', billing: 'Charge', work: 'Replace a bent post.', materials: 'Yes', materialList: '42" post', materialFrom: 'Metal shop', crew: '2', hours: '4', parts: [{ name: 'Handrail', mat: 'Metal' }, { name: 'Posts', mat: 'Metal' }] });
   await pickDate(page, 'svcDate', '2026-12-23');
   const svcOwner = await page.evaluate(() => { const s = document.getElementById('ownService'); return s.options[s.selectedIndex].text; });
   check(svcOwner === 'Jeffery Chan', 'metal railing: service owner Jeffery');
@@ -133,7 +138,7 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   // 4. Supplier materials: ordered, not made.
   ({ browser, page, logs } = await h.open({ file: FILE, nowMs: Date.UTC(2026, 11, 15, 16, 0) }));
   await sleep(500);
-  await fill(page, { reportedBy: 'Other trade', billing: 'Charge', work: 'Loose tread.', materials: 'Yes', materialList: 'Oak tread', materialFrom: 'Supplier', crew: '2', hours: '2', product: ['Stairs'] });
+  await fill(page, { reportedBy: 'Other trade', billing: 'Charge', work: 'Loose tread.', materials: 'Yes', materialList: 'Oak tread', materialFrom: 'Supplier', crew: '2', hours: '2', parts: [{ name: 'Treads, risers or stringers' }] });
   await pickDate(page, 'svcDate', '2026-12-23');
   r = await create(page); p = r.p;
   check(p && JSON.stringify(names(p)) === JSON.stringify(['[Service] Order/Manufacture Materials (Supplier: Oak tread)', '[Service] Perform Service Work (crew of 2)', '[Service] Follow Up with Customer', '[Service] Send Final Invoice']), 'stairs: materials, the work, the follow-up and the invoice');
