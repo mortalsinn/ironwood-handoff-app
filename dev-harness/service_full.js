@@ -87,6 +87,13 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
     if (mat) row.querySelector('.mats input[value="' + mat + '"]').click(); }, name, mat);
   const matsShown = (name) => page.evaluate((name) => { const m = document.querySelector('.part[data-part="' + name + '"] .mats'); return !!m && !m.classList.contains('hidden'); }, name);
   check(!(await matsShown('Spindles')), 'materials hidden until the part is picked');
+  // Railing type: full metal starts each part as Metal and makes Jeffery the owner
+  await click(page, 'railType', 'Full metal railing'); await sleep(80);
+  await pick('Handrail', ''); await sleep(80);
+  const hm = await page.evaluate(() => (document.querySelector('.part[data-part="Handrail"] .mats input:checked') || {}).value);
+  check(hm === 'Metal' && await owner(page, 'ownService') === 'Jeffery Chan', 'full metal railing: handrail starts Metal, owner Jeffery (' + hm + ')');
+  await pick('Handrail', null);
+  await click(page, 'railType', 'Wood railing'); await sleep(80);
   await pick('Spindles', ''); await sleep(80);
   check(await matsShown('Spindles'), 'Spindles picked: Wood / Metal show');
   ft = await footer(page);
@@ -94,7 +101,7 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   await pick('Spindles', 'Metal'); await sleep(80);
   check(await owner(page, 'ownService') === 'Joel Brandt', 'metal spindles only: Joel (they go in wood railings too)');
   await pick('Handrail', 'Metal'); await sleep(80);
-  check(await owner(page, 'ownService') === 'Jeffery Chan', 'metal handrail and spindles: full metal, Jeffery');
+  check(await owner(page, 'ownService') === 'Joel Brandt', 'railing type Wood: Joel, even with a metal handrail');
   await pick('Handrail', 'Wood'); await sleep(80);
   check(await owner(page, 'ownService') === 'Joel Brandt', 'wood handrail, metal spindles: Joel');
   await pick('Handrail', null); await pick('Spindles', null); await pick('Treads, risers or stringers', ''); await sleep(80);

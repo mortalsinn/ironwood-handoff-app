@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 105 | 2026-12-15 | Service form: Railing type (widget + CRM field) | Improvement | Jeff: a full metal (metal shop) railing needs its own answer, it takes different tools than metal spindles. New required question before the parts: Railing type, Wood railing / Full metal railing (metal shop) / No railing (stairs only). Full metal starts every picked part as Metal and makes Jeffery the owner; Wood starts the handrail, posts and wall rail as Wood (spindles stay a choice) and Joel owns it; No railing is Tom's. Saved to the new Service Requests field Railing Type (created by API), the description ("Railing: ...") and the printout; the CRM Product picklist follows it. | |
 
 ## Workflow (no change to the live product)
 

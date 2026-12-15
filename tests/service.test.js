@@ -54,7 +54,7 @@ test('the service owner from the parts: Tom stairs only, Jeffery full metal, Joe
     assert.deepEqual(plain(P.products({ parts: [{ name: 'Spindles', mat: 'Metal' }, { name: 'Handrail', mat: 'Wood' }, { name: 'Treads, risers or stringers', mat: '' }] })), ['Wood railing', 'Stairs']);
     assert.deepEqual(plain(P.products({ parts: [{ name: 'Handrail', mat: 'Metal' }, { name: 'Glass panels', mat: 'Metal frame' }] })), ['Metal railing', 'Glass railing']);
     // A part with materials needs one picked.
-    assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', parts: [{ name: 'Spindles', mat: '' }] }))), ['Spindles material']);
+    assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', railType: 'Wood railing', parts: [{ name: 'Spindles', mat: '' }] }))), ['Spindles material']);
     // The project and its milestone belong to the service owner; no Schedule or Materials owner remains.
     assert.ok(/const owner = ownerOf\('SERVICE'\);/.test(svc));
     assert.ok(!/ownSchedule|ownMaterials/.test(svc));
@@ -101,8 +101,8 @@ test('service tags, description sections and the request post', () => {
     const bare = P.description(Object.assign({}, base, { materials: 'No', site: '12 Elm St SW' }));
     assert.equal(bare, 'Contact & Site\nSite: 12 Elm St SW\n\nService\nType: Repair\nWhat needs doing:\nFix it\n\nBilling\nCharge\n\nMaterials\nNone (labour only)\n\nLabour\nCrew of 2, 3 h estimated');
     assert.equal(P.requestMeta(full), 'Reported by Builder, Tue, Dec 15, 2026, Urgent');
-    assert.deepEqual(plain(P.missing({ materials: 'Yes' })), ['Reported by', 'What needs service', 'Site address', 'What needs doing', 'Billing', 'Materials list', 'Source', 'Crew size', 'Estimated hours', 'Preferred service date']);
-    assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', parts: [{ name: 'Handrail', mat: 'Wood' }] }))), []);
+    assert.deepEqual(plain(P.missing({ materials: 'Yes' })), ['Reported by', 'Railing type', 'What needs service', 'Site address', 'What needs doing', 'Billing', 'Materials list', 'Source', 'Crew size', 'Estimated hours', 'Preferred service date']);
+    assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', railType: 'Wood railing', parts: [{ name: 'Handrail', mat: 'Wood' }] }))), []);
 });
 
 test('the function takes a service project name as sent; a handoff is unchanged', () => {
@@ -288,7 +288,7 @@ test('when each task runs: the work on the service date at its own hours, never 
 });
 
 test('glass panels ask for the frame, by name', () => {
-    assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', parts: [{ name: 'Glass panels', mat: '' }] }))), ['Glass panels frame']);
+    assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', railType: 'Wood railing', parts: [{ name: 'Glass panels', mat: '' }] }))), ['Glass panels frame']);
 });
 
 test('several areas: all listed, Area keeps the first for the picklist', () => {
@@ -297,4 +297,17 @@ test('several areas: all listed, Area keeps the first for the picklist', () => {
     const r = P.record(f, { name: 'X' });
     assert.equal(r.Area, 'Main stair'); assert.deepEqual(plain(r.Areas), ['Main stair', 'Upper railing', 'Other']);
     assert.ok(/data-choices="area" data-multi="1"/.test(svc));
+});
+
+test('railing type: full metal is Jeffery, no railing is Tom, wood is Joel; saved and described', () => {
+    const own = (parts, rt) => plain(P.ownerTerms(parts, rt));
+    assert.deepEqual(own([{ name: 'Spindles', mat: 'Metal' }], 'Full metal railing'), ['jeffery', 'jeffrey']);
+    assert.deepEqual(own([{ name: 'Handrail', mat: 'Metal' }], 'Wood railing'), ['joel']);
+    assert.deepEqual(own([{ name: 'Treads, risers or stringers', mat: '' }], 'No railing'), ['thomas', 'tom']);
+    assert.deepEqual(own([{ name: 'Treads, risers or stringers', mat: '' }], 'Wood railing'), ['thomas', 'tom']);
+    assert.deepEqual(own([{ name: 'Handrail', mat: 'Metal' }, { name: 'Treads, risers or stringers', mat: '' }], 'Full metal railing'), ['joel']);   // mixed
+    const f = Object.assign({}, base, { materials: 'No', railType: 'Full metal railing', parts: [{ name: 'Spindles', mat: 'Metal' }] });
+    assert.equal(P.record(f, { name: 'X' }).Railing_Type, 'Full metal railing');
+    assert.deepEqual(plain(P.products(f)), ['Metal railing']);
+    assert.ok(P.description(f).includes('Railing: Full metal railing\nParts: Spindles (metal)'));
 });

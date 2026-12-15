@@ -255,8 +255,14 @@
                     <input id="location" class="txt" type="text" maxlength="120">
                 </div>
                 <div class="q">
+                    <p class="q-title">Railing type <span class="q-req">Required</span>
+                        <span class="info" tabindex="0" role="button" aria-label="About Railing type"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Wood railing: wood handrail and posts; spindles wood or metal (Joel). Full metal railing: welded by the metal shop, its own tools (Jeffery). No railing: stairs only (Tom).</span></span>
+                    </p>
+                    <div class="choices" data-choices="railType" data-values="Wood railing|Full metal railing|No railing" data-labels="Wood railing|Full metal railing (metal shop)|No railing (stairs only)"></div>
+                </div>
+                <div class="q">
                     <p class="q-title" id="lbl-parts">What needs service <span class="q-req">Required</span>
-                        <span class="info" tabindex="0" role="button" aria-label="About What needs service"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Pick every part that needs service, then what it is made of. Describe the problem in What needs doing. The service owner is set from the parts.</span></span>
+                        <span class="info" tabindex="0" role="button" aria-label="About What needs service"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Pick every part that needs service, then what it is made of. Describe the problem in What needs doing. The service owner is set from the railing type and the parts.</span></span>
                     </p>
                     <div class="parts" id="parts" role="group" aria-labelledby="lbl-parts"></div>
                 </div>
@@ -1139,6 +1145,7 @@
                                        line('Site', f.site), block('Access', f.access)]);
                 const areas = (f.areas || (f.area ? [f.area] : [])).map(v => o('area', v));
                 sec('What & Where', [line(areas.length > 1 ? 'Areas' : 'Area', areas.concat(t(f.location) ? [t(f.location)] : []).join(', ')),
+                                     line('Railing', f.railType),
                                      line('Parts', (f.parts || []).map(p => ServicePlan.partLine(f, p)).join(', ')),
                                      line('Originally installed', f.origInstallLabel)]);
                 sec('Service', [line('Type', o('type', f.type)), block('What needs doing', f.work), line('Likely cause', n('cause', f.cause)),
@@ -1165,6 +1172,7 @@
                 put('Billing', f.billing); put('Service_Type', f.type); put('Reported_By', f.reportedBy);
                 put('Date_Reported', ctx.reportedIso); put('Urgency', f.urgency);
                 put('On_site_Contact', f.contactName); put('Site_Phone', f.contactPhone); put('Site_Address', f.site); put('Site_Access', f.access);
+                put('Railing_Type', f.railType);
                 put('Area', f.area || (f.areas || [])[0]); put('Areas', (f.areas || (f.area ? [f.area] : [])).slice()); put('Location', f.location); put('Product', ServicePlan.products(f));
                 put('Original_Install_Date', ctx.origInstallIso); put('What_Needs_Doing', f.work); put('Likely_Cause', f.cause);
                 put('Materials_Needed', f.materials === 'Yes' ? 'Yes' : 'No');
@@ -1202,7 +1210,7 @@
             products: (f) => {
                 const parts = f.parts || [], out = [];
                 const add = (v) => { if (out.indexOf(v) === -1) out.push(v); };
-                const metal = ServicePlan.fullMetal(parts);
+                const metal = f.railType ? f.railType === 'Full metal railing' : ServicePlan.fullMetal(parts);
                 parts.forEach(p => {
                     if (p.name === 'Treads, risers or stringers') add('Stairs');
                     else if (p.name === 'Wall rail') add('Wall rail');
@@ -1214,12 +1222,15 @@
             },
             // Who owns the service: Tom when it is only stair parts; Jeffery when the railing is full metal
             // (Metalcraft) and no stair parts; Joel for everything else, metal spindles on wood included.
-            ownerTerms: (parts) => {
+            // The railing type, when given, decides: full metal is Jeffery's (unless stair parts are in it too),
+            // no railing is Tom's. Without it, the parts decide as before.
+            ownerTerms: (parts, railType) => {
                 parts = parts || [];
                 const stairs = parts.some(p => p.name === 'Treads, risers or stringers');
+                const onlyStairs = parts.length && parts.every(p => p.name === 'Treads, risers or stringers');
                 let who = 'joel';
-                if (parts.length && parts.every(p => p.name === 'Treads, risers or stringers')) who = 'tom';
-                else if (!stairs && ServicePlan.fullMetal(parts)) who = 'jeffery';
+                if (railType === 'No railing' || (!railType && onlyStairs) || (railType !== 'Full metal railing' && onlyStairs)) who = 'tom';
+                else if (railType === 'Full metal railing' ? !stairs : (!railType && !stairs && ServicePlan.fullMetal(parts))) who = 'jeffery';
                 return { tom: ['thomas', 'tom'], jeffery: ['jeffery', 'jeffrey'], joel: ['joel'] }[who];
             },
             // When each task runs, on the working calendar (S = the Handoff scheduler, minutes of local time).
@@ -1311,6 +1322,7 @@
             missing: (f) => {
                 const m = [];
                 if (!f.reportedBy) m.push('Reported by');
+                if (!f.railType) m.push('Railing type');
                 if (!(f.parts || []).length) m.push('What needs service');
                 if ((f.parts || []).some(p => p.name === 'Other') && !String(f.partOther || '').trim()) m.push('Other part');
                 (f.parts || []).forEach(p => { if (ServicePlan.partOf(p.name).mats && ServicePlan.partOf(p.name).mats.length && !p.mat) m.push(p.name + (p.name === 'Glass panels' ? ' frame' : ' material')); });
@@ -1398,7 +1410,7 @@
             + p.mats.map(m => '<label class="choice"><input type="radio" name="mat' + i + '" value="' + esc(m) + '">' + esc(m) + '</label>').join('') + '</div>' : '')
         + (p.other ? '<input id="partOther" class="txt part-other hidden" type="text" maxlength="80" aria-label="Which part" placeholder="Which part: newel cap, bracket">' : '')
         + '</div>').join('');
-    const GROUP_LABELS = { reportedBy: 'Reported by', urgency: 'Urgency', area: 'Area', type: 'Service type', cause: 'Likely cause',
+    const GROUP_LABELS = { reportedBy: 'Reported by', urgency: 'Urgency', area: 'Area', railType: 'Railing type', type: 'Service type', cause: 'Likely cause',
                            billing: 'Billing', materials: 'Materials needed', materialFrom: 'Source' };
     document.querySelectorAll('[data-choices]').forEach(g => {
         const name = g.getAttribute('data-choices'), multi = g.hasAttribute('data-multi'), def = g.getAttribute('data-default');
@@ -1542,7 +1554,7 @@
             const keep = sel.value;
             sel.innerHTML = opts;
             const role = sel.getAttribute('data-role');
-            const def = findUser(role === 'SERVICE' ? ServicePlan.ownerTerms(partsPicked()) : DEFAULTS[role]);
+            const def = findUser(role === 'SERVICE' ? ServicePlan.ownerTerms(partsPicked(), val('railType')) : DEFAULTS[role]);
             sel.value = touched.has(sel.id) && keep ? keep : (def ? def.id : '');
         });
     };
@@ -1558,7 +1570,7 @@
         contactName: $('contactName').value, contactPhone: $('contactPhone').value, site: $('siteAddress').value, access: $('access').value,
         areas: Array.from(document.querySelectorAll('input[name="area"]:checked')).map(i => i.value),
         area: (document.querySelector('input[name="area"]:checked') || {}).value || '', location: $('location').value,
-        parts: partsPicked(), partOther: $('partOther').value,
+        railType: val('railType'), parts: partsPicked(), partOther: $('partOther').value,
         origInstallLabel: dayLabel(dates.origInstall.get()),
         type: val('type') || 'Other', work: $('work').value, cause: val('cause'),
         billing: val('billing'), materials: val('materials') || 'No', materialList: $('materialList').value, materialFrom: val('materialFrom'),
@@ -1700,7 +1712,7 @@
     };
     const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     // Where each required answer is: a field to focus, or a choice group (its first choice).
-    const JUMP = { 'Reported by': '[data-choices="reportedBy"]', 'What needs service': '#parts', 'Other part': '#partOther', 'Site address': '#siteAddress', 'What needs doing': '#work', 'Billing': '[data-choices="billing"]',
+    const JUMP = { 'Reported by': '[data-choices="reportedBy"]', 'Railing type': '[data-choices="railType"]', 'What needs service': '#parts', 'Other part': '#partOther', 'Site address': '#siteAddress', 'What needs doing': '#work', 'Billing': '[data-choices="billing"]',
                    'Materials list': '#materialList', 'Source': '[data-choices="materialFrom"]', 'Crew size': '#crew', 'Estimated hours': '#hours',
                    'Preferred service date': '.date-wrap[data-date="svcDate"] .pref-btn' };
     const jumpSel = (n) => JUMP[n] || (/ (material|frame)$/.test(n) ? '.part[data-part="' + n.replace(/ (material|frame)$/, '') + '"] .mats' : '');
@@ -1755,8 +1767,23 @@
     $('svcForm').addEventListener('change', (e) => {
         if (!doneLock) delete $('ftrMsg').dataset.result;
         if (e.target && e.target.name === 'reportedBy') fillCaller();
-        if (e.target && (e.target.name === 'part' || /^mat\d+$/.test(e.target.name || '')) && !touched.has('ownService')) {
-            const d = findUser(ServicePlan.ownerTerms(partsPicked()));
+        // Railing type starts each picked part's material: full metal, Metal (glass: Metal frame); wood, a
+        // Wood handrail and posts. Spindles on a wood railing stay a choice. Always changeable.
+        const startMat = (row) => {
+            const rt = val('railType'), name = row.getAttribute('data-part'), mats = row.querySelector('.mats');
+            if (!mats || mats.querySelector('input:checked')) return;
+            const want = rt === 'Full metal railing' ? (name === 'Glass panels' ? 'Metal frame' : 'Metal')
+                : rt === 'Wood railing' && (name === 'Handrail' || name === 'Posts' || name === 'Wall rail') ? 'Wood' : '';
+            const inp = want && mats.querySelector('input[value="' + want + '"]'); if (inp) inp.checked = true;
+        };
+        if (e.target && e.target.name === 'part' && e.target.checked) startMat(e.target.closest('.part'));
+        if (e.target && e.target.name === 'railType') document.querySelectorAll('.part').forEach(row => {
+            if (!row.querySelector('input[name="part"]').checked) return;
+            if (val('railType') === 'Full metal railing') row.querySelectorAll('.mats input').forEach(x => { x.checked = false; });
+            startMat(row);
+        });
+        if (e.target && (e.target.name === 'part' || e.target.name === 'railType' || /^mat\d+$/.test(e.target.name || '')) && !touched.has('ownService')) {
+            const d = findUser(ServicePlan.ownerTerms(partsPicked(), val('railType')));
             if (d) $('ownService').value = d.id;
         }
         refresh();
@@ -1856,6 +1883,7 @@
             + field('On-site contact', f.contactName) + field('Phone', f.contactPhone) + field('Site address', f.site, true) + box('Site access', f.access) + '</div>'
             + '<div class="ps-sec">What and where</div><div class="ps-grid">'
             + opts('Areas', 'area', f.areas || [], true) + field('Location', f.location, true)
+            + opts('Railing type', 'railType', f.railType, true)
             + '<div class="ps-f wide"><span class="ps-l">What needs service</span><span class="ps-opts">'
             + ServicePlan.PARTS.map(pt => { const got = (f.parts || []).find(x => x.name === pt.name);
                 return '<span><span class="ps-cb' + (got ? ' on' : '') + '"></span>' + e(pt.name)

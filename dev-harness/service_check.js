@@ -16,6 +16,7 @@ const fill = (page, o) => page.evaluate(async (o) => {
   const type = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
   ['reportedBy', 'urgency', 'area', 'type', 'cause', 'billing', 'materials', 'materialFrom'].forEach(n => { if (o[n]) pick(n, o[n]); });
   // What needs service: each part, then its material (a wood handrail when the case names none).
+  { const rt = document.querySelector('input[name="railType"][value="' + (o.railType || 'Wood railing') + '"]'); if (!rt.checked) { rt.click(); } }
   (o.parts || [{ name: 'Handrail', mat: 'Wood' }]).forEach(pt => {
     const row = document.querySelector('.part[data-part="' + pt.name + '"]');
     const box = row.querySelector('input[name="part"]'); if (!box.checked) box.click();
@@ -117,14 +118,14 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   r = await create(page); p = r.p;
   check(p && JSON.stringify(names(p)) === JSON.stringify(['[Service] Perform Service Work (crew of 1)', '[Service] Follow Up with Customer']), 'labour only, no charge: ' + (p && names(p).join(' | ')));
   check(p && JSON.stringify(p.project_tags.map(t => t.name)) === '["Service","No Charge"]', 'tags: Service, No Charge');
-  check(p && /Materials\nNone \(labour only\)/.test(p.project_description) && /Billing\nNo charge/.test(p.project_description) && /What & Where\nParts: Handrail \(wood\)\n\n/.test(p.project_description) && !/Contact: |Location|Access:/.test(p.project_description.replace(/Contact & Site/, '')), 'description: labour only, no charge, empty answers left out');
+  check(p && /Materials\nNone \(labour only\)/.test(p.project_description) && /Billing\nNo charge/.test(p.project_description) && /What & Where\nRailing: Wood railing\nParts: Handrail \(wood\)\n\n/.test(p.project_description) && !/Contact: |Location|Access:/.test(p.project_description.replace(/Contact & Site/, '')), 'description: labour only, no charge, empty answers left out');
   if (p) fs.writeFileSync(path.join(tmp, 'service-labour.json'), JSON.stringify(p));
   await browser.close();
 
   // 3. Metal shop materials; the Deal already has a service project: SERVICE 2.
   ({ browser, page, logs } = await h.open({ file: FILE, nowMs: Date.UTC(2026, 11, 15, 16, 0), stub: { dealId: '9001', deal: DEAL, projects: [{ name: 'Test Customer - RAIL - 12 Test St SW - Production' }, { name: 'SERVICE - Test Customer - RAIL - 12 Test St SW' }] } }));
   await sleep(500);
-  await fill(page, { reportedBy: 'Ironwood staff', billing: 'Charge', work: 'Replace a bent post.', materials: 'Yes', materialList: '42" post', materialFrom: 'Metal shop', crew: '2', hours: '4', parts: [{ name: 'Handrail', mat: 'Metal' }, { name: 'Posts', mat: 'Metal' }] });
+  await fill(page, { reportedBy: 'Ironwood staff', billing: 'Charge', work: 'Replace a bent post.', materials: 'Yes', materialList: '42" post', materialFrom: 'Metal shop', crew: '2', hours: '4', railType: 'Full metal railing', parts: [{ name: 'Handrail', mat: 'Metal' }, { name: 'Posts', mat: 'Metal' }] });
   await pickDate(page, 'svcDate', '2026-12-23');
   const svcOwner = await page.evaluate(() => { const s = document.getElementById('ownService'); return s.options[s.selectedIndex].text; });
   check(svcOwner === 'Jeffery Chan', 'metal railing: service owner Jeffery');
@@ -138,7 +139,7 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   // 4. Supplier materials: ordered, not made.
   ({ browser, page, logs } = await h.open({ file: FILE, nowMs: Date.UTC(2026, 11, 15, 16, 0) }));
   await sleep(500);
-  await fill(page, { reportedBy: 'Other trade', billing: 'Charge', work: 'Loose tread.', materials: 'Yes', materialList: 'Oak tread', materialFrom: 'Supplier', crew: '2', hours: '2', parts: [{ name: 'Treads, risers or stringers' }] });
+  await fill(page, { reportedBy: 'Other trade', billing: 'Charge', work: 'Loose tread.', materials: 'Yes', materialList: 'Oak tread', materialFrom: 'Supplier', crew: '2', hours: '2', railType: 'No railing', parts: [{ name: 'Treads, risers or stringers' }] });
   await pickDate(page, 'svcDate', '2026-12-23');
   r = await create(page); p = r.p;
   check(p && JSON.stringify(names(p)) === JSON.stringify(['[Service] Order/Manufacture Materials (Supplier: Oak tread)', '[Service] Perform Service Work (crew of 2)', '[Service] Follow Up with Customer', '[Service] Send Final Invoice']), 'stairs: materials, the work, the follow-up and the invoice');
