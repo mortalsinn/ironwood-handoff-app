@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 109 | 2026-12-15 | Service form: live progress screen (widget) | Improvement | Jeff: a loading screen like the Handoff app's while Create runs. A white progress card over the form: percent, bar, the current step and seconds, and a checklist (Saving the service request, Saving the service sheet (PDF), then the Zoho function's own steps read live from the CRM variable handoff_progress: Creating the project, Tagging, Linking the Deal, Milestone and task list, Creating tasks (n of m), Assignment email, Copying files and posting notes). It closes on "Service project created", or at once on an error, which shows in the footer as before. | |
 
 ## Workflow (no change to the live product)
 

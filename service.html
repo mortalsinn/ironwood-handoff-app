@@ -205,6 +205,40 @@
             #appContainer { display: none !important; }
             #printSheet { display: block; }
         }
+        /* Live progress while Create runs: the request, the sheet, then the Zoho function's own steps
+           (it writes them to the CRM variable handoff_progress, as for a handoff). */
+        #spOverlay { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center;
+            background: radial-gradient(900px 500px at 50% 40%, rgba(31,111,235,.10), rgba(241,245,249,.86)); backdrop-filter: blur(4px); }
+        #spOverlay.hidden { display: none; }
+        .sp-card { width: min(480px, calc(100vw - 32px)); border-radius: 16px; padding: 22px 24px 18px; background: #fff;
+            border: 1px solid var(--c-line); box-shadow: 0 24px 64px -20px rgba(15,23,42,.35); }
+        .sp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+        .sp-head { min-width: 0; }
+        .sp-kicker { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--c-accent-text); font-weight: 700; }
+        .sp-title { font-size: 16px; font-weight: 700; margin-top: 4px; color: var(--c-text); }
+        .sp-deal { font-size: 12px; color: var(--c-text-3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sp-pct { flex: none; font-size: 34px; font-weight: 800; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--c-accent); }
+        .sp-pct small { font-size: 16px; }
+        .sp-track { position: relative; height: 8px; margin-top: 18px; border-radius: 999px; background: var(--c-raised); overflow: hidden; }
+        .sp-fill { position: absolute; inset: 0 auto 0 0; width: 0%; border-radius: 999px; transition: width .8s cubic-bezier(.22,.8,.3,1);
+            background: linear-gradient(90deg, #1f6feb, #4f8cff); overflow: hidden; }
+        .sp-fill::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); animation: spShine 1.6s ease-in-out infinite; }
+        @keyframes spShine { to { transform: translateX(100%); } }
+        .sp-meta { display: flex; justify-content: space-between; gap: 12px; margin-top: 9px; font-size: 12px; color: var(--c-text-3); }
+        .sp-now { color: var(--c-text); font-weight: 600; }
+        .sp-steps { margin-top: 16px; display: grid; gap: 7px; }
+        .sp-step { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--c-text-3); transition: color .3s; }
+        .sp-dot { width: 18px; height: 18px; flex: 0 0 18px; border-radius: 999px; border: 2px solid var(--c-line-2); display: grid; place-items: center; transition: all .3s; }
+        .sp-step.done { color: var(--c-text-2); }
+        .sp-step.done .sp-dot { border-color: var(--c-ok); background: var(--c-ok); }
+        .sp-step.done .sp-dot::after { content: ''; width: 5px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+        .sp-step.now { color: var(--c-text); font-weight: 600; }
+        .sp-step.now .sp-dot { border-color: var(--c-accent); box-shadow: 0 0 0 4px var(--c-focus); animation: spPulse 1.2s ease-in-out infinite; }
+        @keyframes spPulse { 50% { box-shadow: 0 0 0 7px rgba(31,111,235,.08); } }
+        .sp-count { margin-left: auto; font-size: 12px; color: var(--c-text-3); font-weight: 500; font-variant-numeric: tabular-nums; }
+        .sp-foot { margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--c-line); font-size: 11.5px; color: var(--c-text-3); }
+        @media (prefers-reduced-motion: reduce) { .sp-fill::after, .sp-step.now .sp-dot { animation: none; } }
         .cfm-wrap { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(15,23,42,.35); }
         .cfm { width: min(360px, calc(100vw - 32px)); padding: 18px; border-radius: 10px; background: var(--c-bg); box-shadow: var(--c-shadow); }
         .cfm-text { margin: 0 0 16px; font-size: 14px; font-weight: 600; }
@@ -368,6 +402,22 @@
     </footer>
 </div>
 <div id="printSheet" class="ps-doc" aria-hidden="true"></div>
+<div id="spOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="spTitle">
+    <div class="sp-card">
+        <div class="sp-top">
+            <div class="sp-head">
+                <div class="sp-kicker">Service project</div>
+                <div class="sp-title" id="spTitle">Creating the service project</div>
+                <div class="sp-deal" id="spDeal"></div>
+            </div>
+            <div class="sp-pct" id="spPct">0<small>%</small></div>
+        </div>
+        <div class="sp-track"><div class="sp-fill" id="spFill"></div></div>
+        <div class="sp-meta"><span class="sp-now" id="spNow">Starting</span><span id="spTime"></span></div>
+        <div class="sp-steps" id="spSteps"></div>
+        <div class="sp-foot">Keep this window open until the service project is created.</div>
+    </div>
+</div>
 
 <script>
         /* ==== SCHEDULER: BEGIN (pure, no page access; tested by tests/scheduler.test.js) ==== */
@@ -2030,6 +2080,72 @@
         if (ob) ob.addEventListener('click', () => { try { ZOHO.CRM.UI.Record.open({ Entity: 'Service_Requests', RecordID: recId }); } catch (e) { console.warn(e); } });
     };
 
+    // ---- Live progress while Create runs ----
+    const Progress = (() => {
+        const VAR_ID = '4797857000070535002';   // the CRM variable handoff_progress
+        // [key, label, share of the bar]: the form's two steps, then the function's stages 1 to 7 (8 = done).
+        const STEPS = [['request', 'Saving the service request', 6], ['sheet', 'Saving the service sheet (PDF)', 10],
+                       [1, 'Creating the project', 0], [2, 'Tagging the project', 0], [3, 'Linking the Deal', 0],
+                       [4, 'Milestone and task list', 0], [5, 'Creating tasks', 0], [6, 'Assignment email', 0],
+                       [7, 'Copying files and posting notes', 0]];
+        let timer = null, creep = null, startAt = 0, shown = 0, local = 'request', fn = null;
+        const paint = (pct) => { shown = Math.max(shown, Math.min(100, pct)); $('spFill').style.width = shown.toFixed(1) + '%'; $('spPct').innerHTML = Math.floor(shown) + '<small>%</small>'; };
+        const draw = (nowKey, detail) => {
+            const idx = STEPS.findIndex(x => x[0] === nowKey);
+            $('spSteps').innerHTML = STEPS.map(([k, label], i) => '<div class="sp-step ' + (i < idx || nowKey === 'done' ? 'done' : i === idx ? 'now' : '') + '"><span class="sp-dot"></span><span>' + esc(label) + '</span>'
+                + (i === idx && detail ? '<span class="sp-count">' + esc(detail) + '</span>' : '') + '</div>').join('');
+            const cur = STEPS[idx];
+            $('spNow').textContent = nowKey === 'done' ? 'Complete' : cur ? cur[1] + (detail ? ', ' + detail : '') : 'Working';
+        };
+        const tick = () => { $('spTime').textContent = Math.round((Date.now() - startAt) / 1000) + ' s'; };
+        const poll = async () => {
+            try {
+                const r = await ZOHO.CRM.API.getOrgVariable('handoff_progress');
+                const raw = r && r.Success && r.Success.Content; if (!raw) return;
+                const st = JSON.parse(raw);
+                if (String(st.deal) !== String(dealId) || (st.at && st.at < startAt - 5000)) return;
+                const stage = +st.stage || 1, total = Math.max(1, +st.total || 1), done = Math.min(total, +st.done || 0);
+                fn = { stage, done, total };
+                paint(16 + 84 * done / total);
+                draw(stage >= 8 ? 7 : stage, st.detail || '');
+            } catch (e) { /* the next tick tries again */ }
+        };
+        return {
+            start: (name) => {
+                startAt = Date.now(); shown = 0; local = 'request'; fn = null;
+                $('spDeal').textContent = name || '';
+                $('spTitle').textContent = 'Creating the service project';
+                paint(0); draw('request', ''); tick();
+                $('spOverlay').classList.remove('hidden');
+                clearInterval(creep);
+                // A slow creep inside the current step only, so the bar never looks frozen.
+                creep = setInterval(() => {
+                    tick();
+                    const cap = fn ? 16 + 84 * (fn.done + 0.85) / fn.total : local === 'request' ? 5 : local === 'sheet' ? 15 : 18;
+                    if (shown < cap) paint(shown + Math.min(0.3, (cap - shown) * 0.08));
+                }, 400);
+            },
+            step: async (key) => {
+                local = key;
+                if (key === 'sheet') { paint(6); draw('sheet', ''); }
+                if (key === 'project') {
+                    paint(16); draw(1, '');
+                    // Clear the last run's value so it cannot flash 100% first.
+                    try { await ZOHO.CRM.CONNECTION.invoke('zcrm', { url: 'https://www.zohoapis.com/crm/v7/settings/variables/' + VAR_ID,
+                        method: 'PUT', param_type: 2, parameters: { variables: [{ id: VAR_ID, value: '' }] } }); } catch (e) {}
+                    clearInterval(timer); timer = setInterval(poll, 1000);
+                }
+            },
+            finish: (ok) => new Promise(resolve => {
+                clearInterval(timer); clearInterval(creep);
+                if (!ok) { $('spOverlay').classList.add('hidden'); return resolve(); }
+                paint(100); draw('done', ''); tick();
+                $('spTitle').textContent = 'Service project created';
+                setTimeout(() => { $('spOverlay').classList.add('hidden'); resolve(); }, 1100);
+            })
+        };
+    })();
+
     $('createBtn').addEventListener('click', async () => {
         if ($('createBtn').disabled || busy) return;
         const payload = buildPayload();
@@ -2045,6 +2161,7 @@
         // 1. The Service Request record. No record, no project.
         if (!recId) {
             msg.textContent = 'Saving the service request.';
+            Progress.start(payload.project_name);
             const f = readForm();
             try {
                 recId = await insertRequest(ServicePlan.record(f, { name: payload.project_name, dealId: dealId, contactId: dealContactId,
@@ -2052,6 +2169,7 @@
                     dateIso: dates.svcDate.get() }));
                 savePending({ name: payload.project_name, recordId: recId });
                 msg.textContent = 'Saving the service sheet.';
+                Progress.step('sheet');
                 try {
                     const pdf = await sheetPdf();
                     const fname = sheetName(payload.project_name);
@@ -2068,6 +2186,7 @@
         // A retry: the saved record gets the current answers before the project is made.
         else {
             msg.textContent = 'Updating the service request.';
+            Progress.start(payload.project_name);
             try {
                 const rec = ServicePlan.record(readForm(), { name: payload.project_name, dealId: dealId, contactId: dealContactId,
                     accountId: dealAccountId, ownerId: dealOwnerId, reportedIso: dates.reported.get(), origInstallIso: dates.origInstall.get(),
@@ -2080,6 +2199,7 @@
         if (recId) {
             payload.service_request_id = recId;
             msg.textContent = 'Creating ' + payload.project_name + ' in Zoho Projects.';
+            await Progress.step('project');
             try {
                 const res = await ZOHO.CRM.FUNCTIONS.execute('create_handoff_tasks', { arguments: JSON.stringify({ dealId: dealId, payload: JSON.stringify(payload) }) });
                 const out = res && res.details && typeof res.details.output === 'string' ? res.details.output : '';
@@ -2098,6 +2218,7 @@
             } catch (e) { const why = zohoText(e); text = 'Zoho did not respond' + (why ? ': ' + why : '') + '.'; }
             if (!ok && !warn) text += ' The service request is saved. Create again to finish the project.';
         }
+        await Progress.finish(ok);
         busy = false;
         btn.classList.remove('busy');
         btn.innerHTML = ok ? 'Created' : 'Create Service Project';
