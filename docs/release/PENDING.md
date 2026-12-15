@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 91 | 2026-12-15 | Service project: follow-up call (widget) | Improvement | Jeff: a call to the customer to make sure they are happy with the work. Every service project now has Follow Up with Customer (1 day, the service owner) after Perform Service Work, before the final invoice, as on a new job. | |
 
 ## Workflow (no change to the live product)
 

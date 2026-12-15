@@ -1078,6 +1078,8 @@
                 const crew = Math.max(1, parseInt(f.crew, 10) || 1);
                 add({ name: 'Perform Service Work', unit: 'hrs', amount: hours, role: 'SERVICE', cat: 'fixed', site: true, esa: true,
                       note: ' (crew of ' + crew + ')' });
+                // A call to make sure the customer is happy with the work (Jeff, Dec 15 2026), as on a new job.
+                add({ name: 'Follow Up with Customer', unit: 'days', amount: 1, role: 'SERVICE', cat: 'closeout' });
                 if (f.billing === 'Charge') add({ name: 'Send Final Invoice', unit: 'hrs', amount: 2, role: 'INVOICE', cat: 'closeout' });
                 return out;
             },
