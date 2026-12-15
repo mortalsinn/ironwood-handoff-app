@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 102 | 2026-12-15 | Service form: Originally installed on (widget) | Improvement | Jeff: the past-only install date looked like a broken service-date picker. Renamed "Originally installed on" and moved under Likely cause in the Service section, away from the parts; the Preferred service date stays under Schedule. | |
 
 ## Workflow (no change to the live product)
 

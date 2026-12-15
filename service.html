@@ -259,10 +259,6 @@
                     </p>
                     <div class="parts" id="parts" role="group" aria-labelledby="lbl-parts"></div>
                 </div>
-                <div class="q">
-                    <p class="q-title" id="lbl-origInstall">Original install date</p>
-                    <div class="date-wrap" data-date="origInstall" data-past="1" data-future="0"></div>
-                </div>
 
                 <h2 class="sec-h">Service</h2>
                 <div class="q">
@@ -278,6 +274,10 @@
                 <div class="q">
                     <p class="q-title">Likely cause</p>
                     <div class="choices" data-choices="cause" data-values="Workmanship|Material defect|Customer damage|Other trades|Wear|Unknown"></div>
+                </div>
+                <div class="q">
+                    <p class="q-title" id="lbl-origInstall">Originally installed on</p>
+                    <div class="date-wrap" data-date="origInstall" data-past="1" data-future="0"></div>
                 </div>
 
                 <div class="q">
@@ -1139,7 +1139,7 @@
                 const areas = (f.areas || (f.area ? [f.area] : [])).map(v => o('area', v));
                 sec('What & Where', [line(areas.length > 1 ? 'Areas' : 'Area', areas.concat(t(f.location) ? [t(f.location)] : []).join(', ')),
                                      line('Parts', (f.parts || []).map(p => ServicePlan.partLine(f, p)).join(', ')),
-                                     line('Original install', f.origInstallLabel)]);
+                                     line('Originally installed', f.origInstallLabel)]);
                 sec('Service', [line('Type', o('type', f.type)), block('What needs doing', f.work), line('Likely cause', n('cause', f.cause)),
                                 line('Preferred date', f.dateLabel)]);
                 sec('Billing', [t(f.billing), t((f.notes || {}).billing)]);
@@ -1816,7 +1816,7 @@
             + '<div class="ps-sec">Contact and site</div><div class="ps-grid">'
             + field('On-site contact', f.contactName) + field('Phone', f.contactPhone) + field('Site address', f.site, true) + box('Site access', f.access) + '</div>'
             + '<div class="ps-sec">What and where</div><div class="ps-grid">'
-            + opts('Areas', 'area', f.areas || [], true) + field('Location', f.location, true) + field('Original install', f.origInstallLabel)
+            + opts('Areas', 'area', f.areas || [], true) + field('Location', f.location, true) + field('Installed on', f.origInstallLabel)
             + '<div class="ps-f wide"><span class="ps-l">What needs service</span><span class="ps-opts">'
             + ServicePlan.PARTS.map(pt => { const got = (f.parts || []).find(x => x.name === pt.name);
                 return '<span><span class="ps-cb' + (got ? ' on' : '') + '"></span>' + e(pt.name)

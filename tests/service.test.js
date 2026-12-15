@@ -91,7 +91,7 @@ test('service tags, description sections and the request post', () => {
     assert.equal(P.description(full), [
         'Request\nReported by: Builder\nDate reported: Tue, Dec 15, 2026\nUrgency: Urgent',
         'Contact & Site\nContact: Dana Fox, 403-555-0142\nSite: 12 Elm St SW\nAccess:\nLockbox 4412',
-        'What & Where\nArea: Main stair, Upper landing\nParts: Spindles (metal), Treads, risers or stringers\nOriginal install: Thu, Jun 25, 2026',
+        'What & Where\nArea: Main stair, Upper landing\nParts: Spindles (metal), Treads, risers or stringers\nOriginally installed: Thu, Jun 25, 2026',
         'Service\nType: Repair\nWhat needs doing:\nLoose baluster\nRe-pin\nLikely cause: Workmanship\nPreferred date: Wed, Dec 23, 2026',
         'Billing\nCharge',
         'Materials\nFrom the wood shop\nOak baluster',
