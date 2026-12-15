@@ -7,7 +7,6 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
-| 102 | 2026-12-15 | Service form: Originally installed on (widget) | Improvement | Jeff: the past-only install date looked like a broken service-date picker. Renamed "Originally installed on" and moved under Likely cause in the Service section, away from the parts; the Preferred service date stays under Schedule. | |
 
 ## Workflow (no change to the live product)
 
@@ -29,6 +28,7 @@ Checks, automation and tooling. They change nothing customers see.
 
 | Date live | # | Area | Type | Change | Commit | Release |
 |---|---|---|---|---|---|---|
+| 2026-12-15 | 102 | Service form: Originally installed on (widget) | Improvement | Jeff: the past-only install date looked like a broken service-date picker. Renamed "Originally installed on" and moved under Likely cause in the Service section, away from the parts; the Preferred service date stays under Schedule. | 2300848 | 2300848 |
 | 2026-12-15 | 101 | Service form: part and material in one pill (widget) | Improvement | Jeff: the Wood / Metal pop-out needed to be cleaner. A picked part and its material now read as one pill ("✓ Spindles|Wood Metal", the picked material filled), instead of a separate grey box beside the part; Other's Which part box sits inside its pill. | b31f512 | b31f512 |
 | 2026-12-15 | 100 | Service form: Other part box (widget) | Fix | Jeff: picking Other under What needs service now opens a small "Which part" box right beside it (required while Other is picked); the text goes into the parts line ("Other: newel cap"), Product Details and the printout. | 9a3c9c1 | b31f512 |
 | 2026-12-15 | 99 | Service form: caller from the Deal, several areas (widget + CRM field) | Improvement | Jeff: picking Customer or Builder fills Caller details from the Deal (contact name, the company for a builder, phone) with "From the Deal. Confirm or change it."; a typed caller is never overwritten. Areas is now multi-select (several areas on one service); saved to the new Service Requests field Areas (created by API), Area keeps the first for the existing picklist, and the description lists them all. | 8ab6fc4 | 8ab6fc4 |
