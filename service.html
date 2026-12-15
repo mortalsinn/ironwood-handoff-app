@@ -183,23 +183,30 @@
            blank sheet can be filled by hand. */
         #printSheet { display: none; }
         @page { size: letter; margin: 0.4in; }
-        .ps-doc { color: #000; background: #fff; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; font-size: 9pt; line-height: 1.25; }
-        .ps-doc .ps-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5pt solid #000; padding-bottom: 3pt; margin-bottom: 4pt; }
-        .ps-doc .ps-title { font-size: 14pt; font-weight: 700; }
-        .ps-doc .ps-sub { font-size: 9pt; }
-        .ps-doc .ps-sec { margin: 5pt 0 1pt; font-size: 8.5pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border-bottom: .5pt solid #888; padding-bottom: 1pt; }
-        .ps-doc .ps-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14pt; }
-        .ps-doc .ps-f { display: flex; gap: 6pt; align-items: baseline; padding: 1.6pt 0; break-inside: avoid; }
+        /* A ruled form: each section is a framed table with a dark title bar; labels sit in grey cells,
+           answers in bold in white cells. Arial renders the same in html2canvas and in print. */
+        .ps-doc { color: #000; background: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 10pt; line-height: 1.3;
+            -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .ps-doc .ps-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2.5pt solid #000; padding-bottom: 4pt; margin-bottom: 8pt; }
+        .ps-doc .ps-title { font-size: 19pt; font-weight: 700; line-height: 1; }
+        .ps-doc .ps-sub { font-size: 10pt; font-weight: 700; text-align: right; }
+        .ps-doc .ps-sub small { display: block; font-size: 8.5pt; font-weight: 400; color: #333; margin-top: 2pt; }
+        .ps-doc .ps-block { border: 1.25pt solid #000; margin-top: 5pt; break-inside: avoid; }
+        .ps-doc .ps-block:first-of-type { margin-top: 0; }
+        .ps-doc .ps-sec { background: #1f2937; color: #fff; font-size: 9pt; font-weight: 700; padding: 2pt 6pt; }
+        .ps-doc .ps-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #000; }
+        .ps-doc .ps-f { display: flex; align-items: stretch; background: #fff; break-inside: avoid; }
         .ps-doc .ps-f.wide { grid-column: 1 / -1; }
-        .ps-doc .ps-l { flex: none; width: 104pt; font-weight: 600; }
-        .ps-doc .ps-v { flex: 1; min-height: 11pt; border-bottom: .5pt solid #999; white-space: pre-wrap; }
-        .ps-doc .ps-box { flex: 1; min-height: 24pt; border: .5pt solid #999; padding: 2pt 4pt; white-space: pre-wrap; }
-        .ps-doc .ps-opts { flex: 1; display: flex; flex-wrap: wrap; gap: 2pt 10pt; }
-        .ps-doc .ps-cb { position: relative; display: inline-block; width: 8pt; height: 8pt; border: .75pt solid #000; margin-right: 3pt; vertical-align: -1pt; }
-        .ps-doc .ps-cb.on::after { content: ""; position: absolute; left: 2.3pt; top: .2pt; width: 2.4pt; height: 5pt; border: solid #000; border-width: 0 1.2pt 1.2pt 0; transform: rotate(45deg); }
-        .ps-doc .ps-box.tall { min-height: 44pt; }
-        .ps-doc .ps-line { display: inline-block; width: 70pt; border-bottom: .5pt solid #999; margin-left: 3pt; }
-        .ps-doc .ps-foot { margin-top: 8pt; font-size: 8pt; color: #444; }
+        .ps-doc .ps-l { flex: none; display: flex; align-items: center; width: 100pt; padding: 2.5pt 6pt; background: #e5e7eb; border-right: 1px solid #000; font-size: 9pt; color: #111; }
+        .ps-doc .ps-v, .ps-doc .ps-box, .ps-doc .ps-opts { flex: 1; min-width: 0; display: flex; align-items: center; padding: 2.5pt 7pt; white-space: pre-wrap; font-weight: 700; color: #000; }
+        .ps-doc .ps-f:has(.ps-box) .ps-l, .ps-doc .ps-box { align-items: flex-start; }
+        .ps-doc .ps-box { display: block; min-height: 24pt; }
+        .ps-doc .ps-box.tall { min-height: 38pt; }
+        .ps-doc .ps-opts { display: flex; flex-wrap: wrap; gap: 3pt 12pt; font-weight: 400; white-space: normal; }
+        .ps-doc .ps-cb { position: relative; display: inline-block; width: 9pt; height: 9pt; border: 1pt solid #000; margin-right: 3.5pt; vertical-align: -1.5pt; }
+        .ps-doc .ps-cb.on::after { content: ""; position: absolute; left: 2.6pt; top: .2pt; width: 2.6pt; height: 5.6pt; border: solid #000; border-width: 0 1.4pt 1.4pt 0; transform: rotate(45deg); }
+        .ps-doc .ps-line { display: inline-block; width: 70pt; border-bottom: .75pt solid #000; margin-left: 3pt; }
+        .ps-doc .ps-foot { margin-top: 6pt; font-size: 8.5pt; color: #333; }
         @media print {
             html, body { height: auto; background: #fff; }
             #appContainer { display: none !important; }
@@ -1987,8 +1994,12 @@
         const opts = (label, name, picked, wide) => {
             const grp = document.querySelector('[data-choices="' + name + '"]');
             const values = grp.getAttribute('data-values').split('|'), shownLabels = (grp.getAttribute('data-labels') || '').split('|');
-            const on = Array.isArray(picked) ? picked : [picked];
+            const on = (Array.isArray(picked) ? picked : [picked]).filter(Boolean);
             const typed = (f.other || {})[name];
+            // Answered: only the answer, in bold, so it reads at a glance. Unanswered: every choice with a box,
+            // to tick by hand (Jeff, Dec 15 2026).
+            if (on.length) return '<div class="ps-f' + (wide ? ' wide' : '') + '"><span class="ps-l">' + label + '</span><span class="ps-v">'
+                + on.map(v => e(shownLabels[values.indexOf(v)] || v) + (v === ServicePlan.OTHER[name] && typed ? ': ' + e(typed) : '')).join(', ') + '</span></div>';
             return '<div class="ps-f' + (wide ? ' wide' : '') + '"><span class="ps-l">' + label + '</span><span class="ps-opts">'
                 + values.map((v, vi) => '<span><span class="ps-cb' + (on.indexOf(v) !== -1 ? ' on' : '') + '"></span>' + e(shownLabels[vi] || v)
                     + (v === ServicePlan.OTHER[name] ? (typed ? ': ' + e(typed) : '<span class="ps-line"></span>') : '') + '</span>').join('') + '</span></div>';
@@ -1996,31 +2007,32 @@
         const owner = (role) => { const u = ownerOf(role); return u ? u.name : ''; };
         const name = $('planName').textContent || (dealName ? ServicePlan.projectName(dealName, existingProjects || []) : '');
         $('printSheet').innerHTML =
-            '<div class="ps-head"><span class="ps-title">Service Request</span><span class="ps-sub">Ironwood Stair &amp; Rail</span></div>'
-            + '<div class="ps-grid">' + field('Deal', dealName, true) + field('Project', name, true) + '</div>'
-            + '<div class="ps-sec">Request</div><div class="ps-grid">'
-            + opts('Reported by', 'reportedBy', f.reportedBy, true) + field('Caller details', (f.notes || {}).reportedBy, true) + field('Date reported', f.reportedLabel) + opts('Urgency', 'urgency', f.urgency) + '</div>'
-            + '<div class="ps-sec">Contact and site</div><div class="ps-grid">'
-            + field('On-site contact', f.contactName) + field('Phone', f.contactPhone) + field('Site address', f.site, true) + box('Site access', f.access) + '</div>'
-            + '<div class="ps-sec">What and where</div><div class="ps-grid">'
+            '<div class="ps-head"><span class="ps-title">Service Request</span><span class="ps-sub">Ironwood Stair &amp; Rail<small>' + (footWord || 'Printed') + ' ' + e(dayLabel(todayIso())) + '</small></span></div>'
+            + '<div class="ps-block"><div class="ps-grid">' + field('Deal', dealName, true) + field('Project', name, true) + '</div></div>'
+            + '<div class="ps-block"><div class="ps-sec">REQUEST</div><div class="ps-grid">'
+            + opts('Reported by', 'reportedBy', f.reportedBy, true) + field('Caller details', (f.notes || {}).reportedBy, true) + field('Date reported', f.reportedLabel) + opts('Urgency', 'urgency', f.urgency) + '</div></div>'
+            + '<div class="ps-block"><div class="ps-sec">CONTACT AND SITE</div><div class="ps-grid">'
+            + field('On-site contact', f.contactName) + field('Phone', f.contactPhone) + field('Site address', f.site, true) + box('Site access', f.access) + '</div></div>'
+            + '<div class="ps-block"><div class="ps-sec">WHAT AND WHERE</div><div class="ps-grid">'
             + opts('Areas', 'area', f.areas || [], true) + field('Location', f.location, true)
             + opts('Railing type', 'railType', f.railType, true)
-            + '<div class="ps-f wide"><span class="ps-l">What needs service</span><span class="ps-opts">'
+            + ((f.parts || []).length
+                ? '<div class="ps-f wide"><span class="ps-l">What needs service</span><span class="ps-v">' + (f.parts || []).map(pt => e(ServicePlan.partLine(f, pt))).join(', ') + '</span></div>'
+                : '<div class="ps-f wide"><span class="ps-l">What needs service</span><span class="ps-opts">'
             + ServicePlan.PARTS.map(pt => { const got = (f.parts || []).find(x => x.name === pt.name);
                 return '<span><span class="ps-cb' + (got ? ' on' : '') + '"></span>' + e(pt.name)
                     + (pt.mats.length ? ' (' + pt.mats.map(m => '<span class="ps-cb' + (got && got.mat === m ? ' on' : '') + '"></span>' + e(m)).join(' ') + ')' : '')
                     + (pt.other ? (String(f.partOther || '').trim() && got ? ': ' + e(f.partOther) : '<span class="ps-line"></span>') : '') + '</span>'; }).join('')
-            + '</span></div>'
-            + '</div>'
-            + '<div class="ps-sec">Service</div><div class="ps-grid">'
-            + opts('Service type', 'type', val('type'), true) + box('What needs doing', f.work, true) + opts('Likely cause', 'cause', f.cause, true) + field('Cause details', (f.notes || {}).cause, true) + field('Installed on', f.origInstallLabel) + '</div>'
-            + '<div class="ps-sec">Billing, materials and labour</div><div class="ps-grid">'
+            + '</span></div>')
+            + '</div></div>'
+            + '<div class="ps-block"><div class="ps-sec">SERVICE</div><div class="ps-grid">'
+            + opts('Service type', 'type', val('type'), true) + box('What needs doing', f.work, true) + opts('Likely cause', 'cause', f.cause, true) + field('Cause details', (f.notes || {}).cause, true) + field('Installed on', f.origInstallLabel, true) + '</div></div>'
+            + '<div class="ps-block"><div class="ps-sec">BILLING, MATERIALS AND LABOUR</div><div class="ps-grid">'
             + opts('Billing', 'billing', f.billing) + opts('Materials needed', 'materials', val('materials')) + field('Billing notes', (f.notes || {}).billing, true) + field('Estimate', f.billing === 'Charge' && f.estimate ? ServicePlan.estLine(f.estimate) : '', true)
             + box('Materials list', f.materials === 'Yes' ? f.materialList : '') + opts('Source', 'materialFrom', f.materials === 'Yes' ? f.materialFrom : '', true)
-            + field('Crew size', f.crew) + field('Estimated hours', f.hours) + box('Specs and shop instructions', f.specs) + '</div>'
-            + '<div class="ps-sec">Schedule</div><div class="ps-grid">'
-            + field('Preferred date', f.dateLabel) + field('Service owner', owner('SERVICE')) + field('Invoice', f.billing === 'Charge' ? owner('INVOICE') : '') + '</div>'
-            + '<div class="ps-foot">' + (footWord || 'Printed') + ' ' + e(dayLabel(todayIso())) + '</div>';
+            + field('Crew size', f.crew) + field('Estimated hours', f.hours) + box('Specs and shop instructions', f.specs) + '</div></div>'
+            + '<div class="ps-block"><div class="ps-sec">SCHEDULE</div><div class="ps-grid">'
+            + field('Preferred date', f.dateLabel) + field('Service owner', owner('SERVICE')) + field('Invoice', f.billing === 'Charge' ? owner('INVOICE') : '', true) + '</div></div>';
     };
     $('resetBtn').addEventListener('click', async () => {
         const ok = await confirmBox('Clear every answer on this form?', 'Reset');
@@ -2060,7 +2072,7 @@
         sheet.className = 'ps-doc';
         sheet.style.width = '7.7in';
         sheet.innerHTML = $('printSheet').innerHTML;
-        return html2pdf().set({ margin: 0.4, image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2, backgroundColor: '#ffffff' },
+        return html2pdf().set({ margin: 0.4, image: { type: 'png' }, html2canvas: { scale: 3, backgroundColor: '#ffffff' },
                                 jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }, pagebreak: { mode: ['avoid-all'] } })
             .from(sheet).outputPdf('blob');
     };

@@ -186,7 +186,8 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
 
   // Create
   await page.evaluate(() => { window.__LAST_PAYLOAD = null; document.getElementById('createBtn').click(); });
-  await sleep(1500);
+  await page.waitForFunction(() => /Created/.test(document.getElementById('createBtn').textContent), { timeout: 20000 }).catch(() => {});
+  await sleep(300);
   const res = await page.evaluate(() => ({ p: window.__LAST_PAYLOAD, rec: window.__LAST_RECORD, msg: document.getElementById('ftrMsg').textContent, btn: document.getElementById('createBtn').textContent.trim(), off: document.getElementById('createBtn').disabled }));
   const p = res.p || {}, rec = res.rec || {};
   check(p.project_name === 'SERVICE - Madison Vercammen - STAIR & RAIL - 12 Test St SW', 'project name ' + p.project_name);

@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 110 | 2026-12-15 | Service form: the service sheet PDF (widget) | Improvement | Jeff: the sheet was hard to read at a glance and the text looked broken. Now a ruled form: each section framed with a dark title bar, labels in grey cells, answers in bold in white cells, Arial throughout, rendered at 3x as a sharp image (was a soft JPEG). An answered question shows only its answer; an unanswered one keeps its tick boxes. One letter page. | (this commit) |
 
 ## Workflow (no change to the live product)
 
