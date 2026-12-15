@@ -142,6 +142,37 @@
         .btn-primary.busy:disabled { opacity: 1; cursor: progress; }
         .btn-primary.done, .btn-primary.done:disabled { opacity: 1; background: var(--c-ok); cursor: default; }
         .btn-primary.done svg { width: 14px; height: 14px; }
+        .ftr-actions { flex: none; display: flex; align-items: center; gap: 8px; }
+        .btn-secondary { height: 36px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--c-text); background: var(--c-bg);
+            border: 1px solid var(--c-line-2); cursor: pointer; }
+        .btn-secondary:hover { background: var(--c-raised); }
+        .btn-secondary:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+
+        /* Print: one US letter page, the answers filled in; every choice is listed with a box, so a
+           blank sheet can be filled by hand. */
+        #printSheet { display: none; }
+        @page { size: letter; margin: 0.45in; }
+        @media print {
+            html, body { height: auto; background: #fff; }
+            #appContainer { display: none !important; }
+            #printSheet { display: block; color: #000; font-size: 10pt; line-height: 1.35; }
+            .ps-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5pt solid #000; padding-bottom: 4pt; margin-bottom: 6pt; }
+            .ps-title { font-size: 14pt; font-weight: 700; }
+            .ps-sub { font-size: 9pt; }
+            .ps-sec { margin: 7pt 0 2pt; font-size: 8.5pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border-bottom: .5pt solid #888; padding-bottom: 1pt; }
+            .ps-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14pt; }
+            .ps-f { display: flex; gap: 6pt; align-items: baseline; padding: 2.5pt 0; break-inside: avoid; }
+            .ps-f.wide { grid-column: 1 / -1; }
+            .ps-l { flex: none; width: 92pt; font-weight: 600; }
+            .ps-v { flex: 1; min-height: 11pt; border-bottom: .5pt solid #999; white-space: pre-wrap; }
+            .ps-box { flex: 1; min-height: 30pt; border: .5pt solid #999; padding: 2pt 4pt; white-space: pre-wrap; }
+            .ps-opts { flex: 1; display: flex; flex-wrap: wrap; gap: 2pt 10pt; }
+            .ps-cb { position: relative; display: inline-block; width: 8pt; height: 8pt; border: .75pt solid #000; margin-right: 3pt; vertical-align: -1pt; }
+            .ps-cb.on::after { content: ""; position: absolute; left: 2.3pt; top: .2pt; width: 2.4pt; height: 5pt; border: solid #000; border-width: 0 1.2pt 1.2pt 0; transform: rotate(45deg); }
+            .ps-box.tall { min-height: 56pt; }
+            .ps-line { display: inline-block; width: 70pt; border-bottom: .5pt solid #999; margin-left: 3pt; }
+            .ps-foot { margin-top: 8pt; font-size: 8pt; color: #444; }
+        }
         .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; animation: spin .8s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
     </style>
@@ -277,9 +308,13 @@
 
     <footer class="app-ftr">
         <span id="ftrMsg" class="ftr-msg" aria-live="polite"></span>
-        <button type="button" id="createBtn" class="btn-primary" disabled>Create Service Project</button>
+        <div class="ftr-actions">
+            <button type="button" id="printBtn" class="btn-secondary" title="Print the service request on one letter page">Print</button>
+            <button type="button" id="createBtn" class="btn-primary" disabled>Create Service Project</button>
+        </div>
     </footer>
 </div>
+<div id="printSheet" aria-hidden="true"></div>
 
 <script>
         /* ==== SCHEDULER: BEGIN (pure, no page access; tested by tests/scheduler.test.js) ==== */
@@ -1033,6 +1068,11 @@
             tasks: (f) => {
                 const out = [];
                 const add = (t) => out.push(Object.assign({ site: false, esa: false, note: '' }, t));
+                // Spec 1.3 default tasks: Order/Manufacture Materials (when materials are needed), then the work.
+                if (f.materials === 'Yes') {
+                    const list = ServicePlan.oneLine([f.materialFrom, f.materialList].filter(x => String(x || '').trim()).join(': '), 80);
+                    add({ name: 'Order/Manufacture Materials', unit: 'days', amount: 2, role: 'SERVICE', cat: 'ordering', note: list ? ' (' + list + ')' : '' });
+                }
                 const hours = Math.max(0.25, Math.round((parseFloat(f.hours) || 1) * 4) / 4);
                 const crew = Math.max(1, parseInt(f.crew, 10) || 1);
                 add({ name: 'Perform Service Work', unit: 'hrs', amount: hours, role: 'SERVICE', cat: 'fixed', site: true, esa: true,
@@ -1478,6 +1518,48 @@
         if (row && row.details && row.details.api_name) err.field = String(row.details.api_name).replace(/_/g, ' ');
         throw err;
     };
+    // ---- Print: the request on one letter page ----
+    const buildPrint = () => {
+        const f = readForm();
+        const e = (x) => esc(String(x == null ? '' : x).trim());
+        const field = (label, value, wide) => '<div class="ps-f' + (wide ? ' wide' : '') + '"><span class="ps-l">' + label + '</span><span class="ps-v">' + (e(value) || '&nbsp;') + '</span></div>';
+        const box = (label, value, tall) => '<div class="ps-f wide"><span class="ps-l">' + label + '</span><span class="ps-box' + (tall ? ' tall' : '') + '">' + (e(value) || '&nbsp;') + '</span></div>';
+        const opts = (label, name, picked, wide) => {
+            const values = document.querySelector('[data-choices="' + name + '"]').getAttribute('data-values').split('|');
+            const on = Array.isArray(picked) ? picked : [picked];
+            const typed = (f.other || {})[name];
+            return '<div class="ps-f' + (wide ? ' wide' : '') + '"><span class="ps-l">' + label + '</span><span class="ps-opts">'
+                + values.map(v => '<span><span class="ps-cb' + (on.indexOf(v) !== -1 ? ' on' : '') + '"></span>' + e(v)
+                    + (v === ServicePlan.OTHER[name] ? (typed ? ': ' + e(typed) : '<span class="ps-line"></span>') : '') + '</span>').join('') + '</span></div>';
+        };
+        const owner = (role) => { const u = ownerOf(role); return u ? u.name : ''; };
+        const name = $('planName').textContent || (dealName ? ServicePlan.projectName(dealName, existingProjects || []) : '');
+        $('printSheet').innerHTML =
+            '<div class="ps-head"><span class="ps-title">Service Request</span><span class="ps-sub">Ironwood Stair &amp; Rail</span></div>'
+            + '<div class="ps-grid">' + field('Deal', dealName, true) + field('Project', name, true) + '</div>'
+            + '<div class="ps-sec">Request</div><div class="ps-grid">'
+            + opts('Reported by', 'reportedBy', f.reportedBy, true) + field('Date reported', f.reportedLabel) + opts('Urgency', 'urgency', f.urgency) + '</div>'
+            + '<div class="ps-sec">Contact and site</div><div class="ps-grid">'
+            + field('On-site contact', f.contactName) + field('Phone', f.contactPhone) + field('Site address', f.site, true) + box('Site access', f.access) + '</div>'
+            + '<div class="ps-sec">What and where</div><div class="ps-grid">'
+            + opts('Area', 'area', f.area, true) + field('Location', f.location, true) + field('Original install', f.origInstallLabel)
+            + opts('Product', 'product', f.product, true) + '</div>'
+            + '<div class="ps-sec">Service</div><div class="ps-grid">'
+            + opts('Service type', 'type', val('type'), true) + box('What needs doing', f.work, true) + opts('Likely cause', 'cause', f.cause, true) + '</div>'
+            + '<div class="ps-sec">Billing, materials and labour</div><div class="ps-grid">'
+            + opts('Billing', 'billing', f.billing) + opts('Materials needed', 'materials', val('materials'))
+            + box('Materials list', f.materials === 'Yes' ? f.materialList : '') + opts('Source', 'materialFrom', f.materials === 'Yes' ? f.materialFrom : '', true)
+            + field('Crew size', f.crew) + field('Estimated hours', f.hours) + box('Specs and shop instructions', f.specs) + '</div>'
+            + '<div class="ps-sec">Schedule</div><div class="ps-grid">'
+            + field('Preferred date', f.dateLabel) + field('Service owner', owner('SERVICE')) + field('Invoice', f.billing === 'Charge' ? owner('INVOICE') : '') + '</div>'
+            + '<div class="ps-foot">Printed ' + e(dayLabel(todayIso())) + '</div>';
+    };
+    $('printBtn').addEventListener('click', () => {
+        buildPrint();
+        try { window.print(); } catch (err) { console.warn('[service] print', err); }
+    });
+    window.addEventListener('beforeprint', buildPrint);
+
     const showDone = async (name, recId) => {
         const msg = $('ftrMsg');
         let link = '';
