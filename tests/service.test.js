@@ -173,3 +173,19 @@ test('an "Other" answer carries what was typed: description, request line and Ot
     // Nothing typed: no Other Details, the description unchanged.
     assert.equal(P.record(Object.assign({}, f, { other: {} }), { name: 'X' }).Other_Details, undefined);
 });
+
+test('Service Request status follows the project, forward only; manual records get the widget address rule', () => {
+    const sync = fs.readFileSync(path.join(root, 'deluge_sync_service_status.dg'), 'utf8');
+    assert.ok(/void schedule\.sync_service_status\(\)/.test(sync));
+    assert.ok(/rank = \{"Requested":0,"Scheduled":1,"In progress":2,"Done":3\};/.test(sync));
+    assert.ok(/if\(ifnull\(rank\.get\(newStatus\),0\) > ifnull\(rank\.get\(status\),0\)\)/.test(sync), 'never moves a status back');
+    assert.ok(/if\(closed == total\)\s*\{\s*newStatus = "Done";/.test(sync));
+    assert.ok(/connection:"zoho_projects_connection"/.test(sync));
+    // create_handoff_tasks moves a new request to Scheduled, only from Requested or blank.
+    assert.ok(/srMap\.put\("Status","Scheduled"\);/.test(dg));
+    assert.ok(/ifnull\(srNow\.get\("Status"\),""\) == "Requested"/.test(dg));
+    // fill_service_from_deal: the part of the Deal name after the scope, as the widget does.
+    const fill = fs.readFileSync(path.join(root, 'deluge_fill_service.dg'), 'utf8');
+    assert.ok(/parts = dealName\.replaceAll\(" \\\\\| "," - "\)\.toList\(" - "\);/.test(fill));
+    assert.ok(/supply only\|tbc\|tbd\|budget/.test(fill) && /supply only\|tbc\|tbd\|budget/.test(svc));
+});

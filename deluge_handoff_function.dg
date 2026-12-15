@@ -2198,6 +2198,12 @@ if(srId != "" && newProjectId != "")
 	{
 		srMap = Map();
 		srMap.put("Project_ID",newProjectId);
+		// A new request moves to Scheduled (the form requires a date); sync_service_status takes it on.
+		srNow = zoho.crm.getRecordById("Service_Requests",srId.toLong());
+		if(srNow != null && (ifnull(srNow.get("Status"),"") == "" || ifnull(srNow.get("Status"),"") == "Requested"))
+		{
+			srMap.put("Status","Scheduled");
+		}
 		srMap.put("Project_Link","https://projects.zoho.com/portal/" + portalId + "#zp/projects/" + newProjectId + "/tasks/custom-view/1768463000003199003/gantt?group_by=none");
 		srResp = zoho.crm.updateRecord("Service_Requests",srId.toLong(),srMap);
 		if(srResp != null && srResp.get("id") != null)

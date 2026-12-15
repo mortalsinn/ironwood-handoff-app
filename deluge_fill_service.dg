@@ -99,6 +99,34 @@ void automation.fill_service_from_deal(String recordId)
 				}
 			}
 		}
+		// The Deal name format "Client - SCOPE - Site": everything after the scope, when it is a place
+		// ("Vantage Rise B08"), not "SUPPLY ONLY" or "address TBC". The widget uses the same rule.
+		if(addr == "" && dealName != "")
+		{
+			parts = dealName.replaceAll(" \\| "," - ").toList(" - ");
+			if(parts.size() >= 3)
+			{
+				site = "";
+				i = 0;
+				for each  part in parts
+				{
+					if(i >= 2 && part.trim() != "")
+					{
+						if(site != "")
+						{
+							site = site + " - ";
+						}
+						site = site + part.trim();
+					}
+					i = i + 1;
+				}
+				site = site.replaceAll("[\\s\\-|]+$","").trim();
+				if(site != "" && site.replaceAll("(?i).*\\b(supply only|tbc|tbd|budget)\\b.*","") != "")
+				{
+					addr = site;
+				}
+			}
+		}
 		if(addr != "")
 		{
 			upd.put("Site_Address",addr);

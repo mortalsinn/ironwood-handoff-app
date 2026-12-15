@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 90 | 2026-12-15 | Service Request status and manual records (functions + CRM schedule) | Improvement | A Service Request's Status now follows its project: Scheduled when the project is made (create_handoff_tasks), then In progress and Done from the project's tasks (new function sync_service_status, run hourly by the CRM schedule "Service Request Status Sync"); forward only, never moved back. A Service Request added by hand on a Deal now gets the site address from the Deal name the way the form does (fill_service_from_deal). All three functions saved in Zoho Dec 15. | |
 
 ## Workflow (no change to the live product)
 
