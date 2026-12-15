@@ -198,11 +198,14 @@ test('Service Request status follows the project, forward only; manual records g
     const sync = fs.readFileSync(path.join(root, 'deluge_sync_service_status.dg'), 'utf8');
     assert.ok(/void schedule\.sync_service_status\(\)/.test(sync));
     assert.ok(/rank = \{"Requested":0,"Scheduled":1,"In progress":2,"Done":3\};/.test(sync));
-    assert.ok(/if\(ifnull\(rank\.get\(newStatus\),0\) > ifnull\(rank\.get\(status\),0\)\)/.test(sync), 'never moves a status back');
+    assert.ok(/if\(rank\.containKey\(status\) && ifnull\(rank\.get\(newStatus\),0\) > ifnull\(rank\.get\(status\),0\)\)/.test(sync), 'never moves a status back, never moves one set by hand to something else');
     assert.ok(/if\(closed == total\)\s*\{\s*newStatus = "Done";/.test(sync));
     assert.ok(/connection:"zoho_projects_connection"/.test(sync));
     // Cancelled: never touched; a deleted project (6404) marks its request Cancelled.
-    assert.ok(/if\(status != "Done" && status != "Cancelled" && pid != ""\)/.test(sync));
+    assert.ok(/if\(\(status != "Done" \|\| owesNotice\) && status != "Cancelled" && pid != ""\)/.test(sync));
+    assert.ok(/owesNotice = status == "Done" && ifnull\(rec\.get\("Billing"\),""\) == "Charge" && ifnull\(rec\.get\("Invoice_Notice_Sent"\),""\) == "" && createdDay >= 20261215;/.test(sync));
+    // Deluge has no while or throw.
+    assert.equal(/\bwhile\s*\(|\bthrow\b/.test(sync.split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')), false);
     assert.ok(/if\(errCode == "6404"\)\s*\{\s*zoho\.crm\.updateRecord\("Service_Requests",rec\.get\("id"\)\.toLong\(\),\{"Status":"Cancelled"\}\);/.test(sync));
     // create_handoff_tasks moves a new request to Scheduled, only from Requested or blank.
     assert.ok(/srMap\.put\("Status","Scheduled"\);/.test(dg));
@@ -260,7 +263,11 @@ test('when each task runs: the work on the service date at its own hours, never 
     // Today, after closing: the next morning, said plainly.
     r = run({ date: '2026-12-15', now: Date.UTC(2026, 11, 16, 0, 30) });      // Tue 6:30 PM
     assert.equal(dt(r.at('Perform Service Work').start), 'Wed, Dec 16, 8:00 AM');
-    assert.equal(r.w.fit[0], 'warn'); assert.ok(/starts Wed, Dec 16, 8:00 AM/.test(r.w.fit[1]));
+    assert.equal(r.w.fit[0], 'warn'); assert.equal(r.w.fit[1], 'Perform Service Work moves to Wed, Dec 16, 8:00 AM: no working time is left on Tue, Dec 15.');
+    // A Saturday date seen on that Saturday: the Friday before has passed, so the Monday after.
+    r = run({ date: '2026-12-19', now: Date.UTC(2026, 11, 19, 17, 0) });
+    assert.equal(dt(r.at('Perform Service Work').start), 'Mon, Dec 21, 8:00 AM');
+    assert.ok(/is a weekend\. Perform Service Work is on Mon, Dec 21/.test(r.w.fit[1]), r.w.fit[1]);
     // Today, during the day: from now, on the quarter hour.
     r = run({ date: '2026-12-15' });
     assert.equal(dt(r.at('Perform Service Work').start), 'Tue, Dec 15, 12:00 PM');
@@ -348,9 +355,13 @@ test('accounting: a heads-up at Create for a charged service, Ready to invoice w
     assert.ok(/href="__PROJECT_LINK__"/.test(m.html) && /Jeffery Chan/.test(m.html) && /Joel Brandt/.test(m.html));
     assert.ok(/None linked/.test(P.accountingEmail(Object.assign({}, f, { estimate: null }), { name: 'X' }).html));
     assert.equal(/<td[^>]*>Billing notes<\/td>/.test(P.accountingEmail(Object.assign({}, f, { notes: {} }), { name: 'X' }).html), false);   // empty rows left out
-    // The widget sends it only for a charged service; the function sends it once, on a new project.
+    // The widget sends it only for a charged service; the function sends it once per Service Request.
     assert.ok(/if \(fNow\.billing === 'Charge'\) \{[\s\S]*?payload\.accounting_email = ServicePlan\.accountingEmail\(/.test(svc));
-    assert.ok(/acctMail = payloadData\.get\("accounting_email"\);\s*if\(acctMail != null && isReusedProject == "no" && newProjectId != ""\)/.test(dg));
+    assert.ok(/acctDue = acctRec != null && ifnull\(acctRec\.get\("Accounting_Notice_Sent"\),""\) == "";/.test(dg));
+    assert.ok(/\{"Accounting_Notice_Sent":zoho\.currenttime/.test(dg));
+    // A failed send clears the Ready to invoice mark so the next run tries again.
+    assert.ok(/catch \(eSend\)\s*\{\s*zoho\.crm\.updateRecord\("Service_Requests",rec\.get\("id"\)\.toLong\(\),\{"Invoice_Notice_Sent":null\}\);/.test(fs.readFileSync(path.join(__dirname, '..', 'deluge_sync_service_status.dg'), 'utf8')));
+    assert.ok(/svcType = "Other: " \+ od\.subString\(14,od\.length\(\)\);/.test(fs.readFileSync(path.join(__dirname, '..', 'deluge_sync_service_status.dg'), 'utf8')));
     assert.ok(/to :"accounting@ironwoodstairs\.com"/.test(dg) && /Attachments :file:sheetFile/.test(dg) && /replaceAll\("__PROJECT_LINK__",/.test(dg));
     // Ready to invoice: charged, the work task closed, not sent before; the time is recorded so it goes once.
     const sync = fs.readFileSync(path.join(__dirname, '..', 'deluge_sync_service_status.dg'), 'utf8');
@@ -369,4 +380,11 @@ test('the pop-up sizes itself to the screen; the shortcut command passes the Dea
     assert.ok(/const fitWindow = \(\) => \{[\s\S]*?ZOHO\.CRM\.UI\.Resize\(\{ width: w, height: h \}\)/.test(svc));
     assert.ok(/Math\.max\(560, Math\.min\(860, aw - 40\)\)/.test(svc) && /Math\.max\(560, Math\.min\(1040, ah - 110\)\)/.test(svc));
     assert.ok(/passed\.dealId/.test(svc) && /fitWindow\(\);/.test(svc));
+});
+
+test('stair parts alone are Tom\'s, whatever the railing type', () => {
+    const tread = [{ name: 'Treads, risers or stringers' }];
+    ['Full metal railing', 'Wood railing', 'No railing', ''].forEach(rt => assert.equal(JSON.stringify(P.ownerTerms(tread, rt)), '["thomas","tom"]', rt));
+    assert.equal(JSON.stringify(P.ownerTerms([{ name: 'Handrail', mat: 'Metal' }], 'Full metal railing')), '["jeffery","jeffrey"]');
+    assert.equal(JSON.stringify(P.ownerTerms([{ name: 'Handrail', mat: 'Metal' }].concat(tread), 'Full metal railing')), '["joel"]');
 });

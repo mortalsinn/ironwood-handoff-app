@@ -50,7 +50,7 @@
         /* Choices: a single answer is a segmented control (a grey track, the picked option raised);
            several answers are pills that fill in with a check mark. */
         .choices { display: flex; flex-wrap: wrap; gap: 6px; }
-        .choice { position: relative; display: inline-flex; align-items: center; height: 30px; padding: 0 13px; border-radius: 999px; cursor: pointer;
+        .choice { position: relative; display: inline-flex; align-items: center; height: 30px; padding: 0 13px; border-radius: 999px; cursor: pointer; white-space: nowrap;
             background: var(--c-bg); border: 1px solid var(--c-line-2); font-size: 13px; font-weight: 500; color: var(--c-text-2); user-select: none;
             transition: background .12s, color .12s, box-shadow .12s, border-color .12s; }
         .choice:hover { color: var(--c-text); border-color: var(--c-text-3); }
@@ -73,8 +73,8 @@
         .part .mats .choice, .choices[role="radiogroup"].mats .choice { height: 24px; padding: 0 10px; font-size: 12.5px; border-radius: 999px; color: var(--c-accent-text); }
         .choices[role="radiogroup"].mats .choice:hover { background: rgba(31,111,235,.1); }
         .choices[role="radiogroup"].mats .choice:has(:checked) { background: var(--c-accent); color: #fff; box-shadow: none; }
-        .part .part-other { margin: 0 3px 0 4px; }
-        .part .part-other { width: 240px; max-width: 100%; height: 30px; }
+        .part .part-other { width: 240px; max-width: 100%; min-width: 0; height: 24px; margin: 3px 4px 3px 2px; padding: 0 10px; border-radius: 999px;
+            font-size: 12.5px; border: 1px solid rgba(31,111,235,.35); background: var(--c-bg); }
         .part:has(.part-other:not(.hidden)) { flex: 1 1 320px; }
         .part:has(.part-other:not(.hidden)) .part-other { flex: 1 1 auto; }
         textarea, .num, select { width: 100%; padding: 8px 10px; border-radius: 6px; background: var(--c-bg); border: 1px solid var(--c-line-2); outline: none; }
@@ -155,7 +155,9 @@
         .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--c-line-2); color: var(--c-text-2); }
 
         /* Footer */
-        .app-ftr { flex: 0 0 auto; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px;
+        /* The footer lines up with the form column on a wide window. */
+        .app-ftr { flex: 0 0 auto; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            padding: 8px max(16px, calc((100% - 760px) / 2 + 24px));
             background: var(--c-bg); border-top: 1px solid var(--c-line); }
         .ftr-msg { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; font-size: 12px; color: var(--c-text-2); }
         .ftr-msg.ok { color: var(--c-ok); } .ftr-msg.warn { color: var(--c-warn); } .ftr-msg.bad { color: var(--c-bad); }
@@ -203,7 +205,7 @@
         .ps-doc .ps-box { display: block; min-height: 24pt; }
         .ps-doc .ps-box.tall { min-height: 38pt; }
         .ps-doc .ps-opts { display: flex; flex-wrap: wrap; gap: 3pt 12pt; font-weight: 400; white-space: normal; }
-        .ps-doc .ps-cb { position: relative; display: inline-block; width: 9pt; height: 9pt; border: 1pt solid #000; margin-right: 3.5pt; vertical-align: -1.5pt; }
+        .ps-doc .ps-cb { position: relative; display: inline-block; width: 9pt; height: 9pt; border: 1pt solid #000; margin: 0 3.5pt 0 2pt; vertical-align: -1.5pt; }
         .ps-doc .ps-cb.on::after { content: ""; position: absolute; left: 2.6pt; top: .2pt; width: 2.6pt; height: 5.6pt; border: solid #000; border-width: 0 1.4pt 1.4pt 0; transform: rotate(45deg); }
         .ps-doc .ps-line { display: inline-block; width: 70pt; border-bottom: .75pt solid #000; margin-left: 3pt; }
         .ps-doc .ps-foot { margin-top: 6pt; font-size: 8.5pt; color: #333; }
@@ -296,7 +298,7 @@
                     <p class="q-sub"><label for="siteAddress">Site address</label> <span class="q-req">Required</span></p>
                     <input id="siteAddress" class="txt" type="text" maxlength="160">
                     <p class="q-sub"><label for="access">Site access and contact notes</label></p>
-                    <textarea id="access" name="access" rows="2"></textarea>
+                    <textarea id="access" name="access" rows="2" maxlength="1500"></textarea>
                 </div>
 
                 <h2 class="sec-h">What and where</h2>
@@ -328,7 +330,7 @@
                 </div>
                 <div class="q">
                     <p class="q-title"><label for="work">What needs doing</label> <span class="q-req">Required</span></p>
-                    <textarea id="work" name="work" rows="3" placeholder="Powder coat chipped on top of the metal handrail, 2 ft at the landing. Touch up on site."></textarea>
+                    <textarea id="work" name="work" rows="3" maxlength="1500" placeholder="Powder coat chipped on top of the metal handrail, 2 ft at the landing. Touch up on site."></textarea>
                 </div>
                 <div class="q">
                     <p class="q-title">Likely cause</p>
@@ -357,15 +359,14 @@
                     <div class="choices" data-choices="materials" data-values="Yes|No" data-default="No"></div>
                     <div id="matBox" class="hidden">
                         <p class="q-sub"><label for="materialList">Materials list</label> <span class="q-req">Required</span></p>
-                        <textarea id="materialList" name="materialList" rows="2"></textarea>
+                        <textarea id="materialList" name="materialList" rows="2" maxlength="1500"></textarea>
                         <p class="q-sub">Source <span class="q-req">Required</span></p>
                         <div class="choices" data-choices="materialFrom" data-values="Wood shop|Metal shop|Supplier"></div>
                     </div>
                 </div>
                 <div class="q">
-                    <p class="q-title">Labour
+                    <p class="q-title">Labour <span class="q-req">Required</span>
                         <span class="info" tabindex="0" role="button" aria-label="About Labour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Hours on site, start to finish. Sets the length of Perform Service Work.</span></span>
-                        <span class="q-req">Required</span>
                     </p>
                     <div class="row2">
                         <div><label for="crew">Crew size</label><input id="crew" name="crew" class="num" type="number" min="1" max="20" step="1" inputmode="numeric" aria-describedby="crewErr"><p id="crewErr" class="field-err hidden"></p></div>
@@ -374,20 +375,19 @@
                 </div>
                 <div class="q">
                     <p class="q-title"><label for="specs">Specs and shop instructions</label></p>
-                    <textarea id="specs" name="specs" rows="2"></textarea>
+                    <textarea id="specs" name="specs" rows="2" maxlength="1500"></textarea>
                 </div>
 
                 <h2 class="sec-h">Schedule</h2>
                 <div class="q">
-                    <p class="q-title" id="lbl-svcDate">Preferred service date
-                        <span class="info" tabindex="0" role="button" aria-label="About Preferred service date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Perform Service Work ends on this day. Any earlier task is scheduled between today and then.</span></span>
-                        <span class="q-req">Required</span>
+                    <p class="q-title" id="lbl-svcDate">Preferred service date <span class="q-req">Required</span>
+                        <span class="info" tabindex="0" role="button" aria-label="About Preferred service date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Perform Service Work is booked on this day for its estimated hours. Order/Manufacture Materials ends the working day before.</span></span>
                     </p>
-                    <div class="date-wrap" data-date="svcDate" data-past="0" data-future="1"></div>
+                    <div class="date-wrap" data-date="svcDate" data-past="0" data-future="1" data-required="1"></div>
                 </div>
                 <div class="q">
                     <p class="q-title">Owners
-                        <span class="info" tabindex="0" role="button" aria-label="About Owners"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">The service owner schedules the visit and arranges the materials and the work. Stairs: Tom. Metal railings: Jeffery. Other railings: Joel.</span></span>
+                        <span class="info" tabindex="0" role="button" aria-label="About Owners"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">The service owner schedules the visit and arranges the materials and the work. Stairs only: Tom. Full metal railings: Jeffery. Other railings: Joel.</span></span>
                     </p>
                     <div class="owners">
                         <div><label for="ownService">Service owner</label><select id="ownService" data-role="SERVICE"></select></div>
@@ -1307,13 +1307,13 @@
             // Who owns the service: Tom when it is only stair parts; Jeffery when the railing is full metal
             // (Metalcraft) and no stair parts; Joel for everything else, metal spindles on wood included.
             // The railing type, when given, decides: full metal is Jeffery's (unless stair parts are in it too),
-            // no railing is Tom's. Without it, the parts decide as before.
+            // no railing is Tom's; stair parts alone are always Tom's. Without it, the parts decide as before.
             ownerTerms: (parts, railType) => {
                 parts = parts || [];
                 const stairs = parts.some(p => p.name === 'Treads, risers or stringers');
                 const onlyStairs = parts.length && parts.every(p => p.name === 'Treads, risers or stringers');
                 let who = 'joel';
-                if (railType === 'No railing' || (!railType && onlyStairs) || (railType !== 'Full metal railing' && onlyStairs)) who = 'tom';
+                if (railType === 'No railing' || onlyStairs) who = 'tom';
                 else if (railType === 'Full metal railing' ? !stairs : (!railType && !stairs && ServicePlan.fullMetal(parts))) who = 'jeffery';
                 return { tom: ['thomas', 'tom'], jeffery: ['jeffery', 'jeffrey'], joel: ['joel'] }[who];
             },
@@ -1335,7 +1335,10 @@
                     if (d == null || d < today) fit = ['bad', 'The preferred service date has passed. Pick a date from today on.'];
                     else if (S.isWorkDayIso(f.date)) dayStart = S.nextWorkStart(d * 1440);
                     else {
-                        dayStart = S.nextWorkStart(Math.floor(S.prevWorkEnd(d * 1440) / 1440) * 1440);
+                        // A weekend or holiday: the working day before, unless that day has passed; then the
+                        // working day after.
+                        const before = S.prevWorkEnd(d * 1440);
+                        dayStart = before > now ? S.nextWorkStart(Math.floor(before / 1440) * 1440) : S.nextWorkStart(d * 1440);
                         const why = S.holidayOfIso(f.date) || 'a weekend';
                         fit = ['warn', dayText(d * 1440) + ' is ' + why + '. Perform Service Work is on ' + dayText(dayStart) + '.'];
                     }
@@ -1360,8 +1363,12 @@
                         s0 = dayStart != null ? Math.max(dayStart, cur) : cur;
                         s0 = S.nextWorkStart(s0);
                         e0 = S.advance(s0, Math.round(r.amount * 60));
-                        if (dayStart != null && Math.floor(s0 / 1440) !== Math.floor(dayStart / 1440) && (!fit || fit[0] === 'ok'))
-                            fit = ['warn', 'Perform Service Work starts ' + S.fmt.dayTime(s0) + '.'];
+                        if (dayStart != null && Math.floor(s0 / 1440) !== Math.floor(dayStart / 1440) && (!fit || fit[0] === 'ok')) {
+                            const mat = rows.find(x => x.name === 'Order/Manufacture Materials');
+                            fit = ['warn', 'Perform Service Work moves to ' + S.fmt.dayTime(s0) + (mat
+                                ? ': Order/Manufacture Materials needs ' + mat.amount + ' working ' + (mat.amount === 1 ? 'day' : 'days') + ' first.'
+                                : ': no working time is left on ' + dayText(dayStart) + '.')];
+                        }
                     } else {
                         // After the work: a day task takes the next whole working day(s), from opening;
                         // an hours task starts on the quarter hour.
@@ -1396,7 +1403,7 @@
                     html: '<p>A charged service project was created in Zoho Projects. A Ready to invoice email follows when the service work is marked done.</p>'
                         + '<table style="border-collapse:collapse;font-size:14px">'
                         + row('Project', e(c.name)) + row('Deal', e(c.dealName)) + row('Site', e(f.site))
-                        + row('Service date', e(f.dateLabel)) + row('Service type', e(f.type))
+                        + row('Service date', e(f.dateLabel)) + row('Service type', e(f.type === 'Other' && String((f.other || {}).type || '').trim() ? 'Other: ' + String(f.other.type).trim() : f.type))
                         + row('What needs doing', e(f.work).replace(/\n/g, '<br>'))
                         + row('Estimate', est ? '<a href="' + ServicePlan.estUrl(est.id) + '">' + e(ServicePlan.estLine(est)) + '</a>' : 'None linked')
                         + row('Billing notes', e((f.notes || {}).billing).replace(/\n/g, '<br>'))
@@ -1783,9 +1790,21 @@
     };
     // Escape closes the pop-up (Jeff, Dec 15 2026), after the draft is saved. An open calendar,
     // question box or info tip closes first. Caught before the page's own Escape handling.
+    // Tab stays inside the open question box or the progress card.
+    window.addEventListener('keydown', (e) => {
+        if (e.key !== 'Tab') return;
+        const box = document.querySelector('.cfm-wrap') || (!$('spOverlay').classList.contains('hidden') ? $('spOverlay') : null);
+        if (!box) return;
+        const stops = Array.from(box.querySelectorAll('button')).filter(b => b.offsetParent !== null && !b.disabled);
+        e.preventDefault();
+        if (!stops.length) return;
+        const i = stops.indexOf(document.activeElement);
+        stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+    }, true);
     window.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || e.defaultPrevented) return;
-        if (document.querySelector('.pref-cal:not(.hidden), .cfm-wrap') || (document.activeElement && document.activeElement.closest && document.activeElement.closest('.info'))) return;
+        if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.info')) { document.activeElement.blur(); e.preventDefault(); return; }
+        if (document.querySelector('.pref-cal:not(.hidden), .cfm-wrap')) return;
         if (busy || typeof ZOHO === 'undefined' || !ZOHO.CRM || !ZOHO.CRM.UI || !ZOHO.CRM.UI.Popup) return;
         writeDraft();
         // Hand the keyboard back to the Deal page first, so its menu answers the next click.
@@ -1848,7 +1867,7 @@
         });
         checkLock();
         const p = plan();
-        $('planName').textContent = doneLock ? doneLock.name : (dealName ? ServicePlan.projectName(dealName, existingProjects || []) : '');
+        $('planName').textContent = doneLock ? doneLock.name : (dealName ? nextName() : '');
         $('hdrJob').textContent = dealName;
         $('hdrJob').title = dealName;
         $('planMeta').textContent = [p.f.materials === 'Yes' ? 'Materials and labour' : 'Labour only', p.f.urgency === 'Urgent' ? 'Urgent' : ''].filter(Boolean).join(' · ');
@@ -1956,7 +1975,7 @@
     const buildPayload = () => {
         const p = plan();
         const f = p.f;
-        const name = ServicePlan.projectName(dealName, existingProjects || []);
+        const name = nextName();
         const z = (m) => S.fmt.zohoDate(m), tm = (m) => S.fmt.zohoTime(m);
         const tasks = p.rows.map(r => {
             const u = ownerOf(r.role);
@@ -1993,6 +2012,13 @@
     // A retry after a failed or partial create keeps the same name and the same Service Request
     // record, so the function reuses that project and no second record is made. Cleared on success.
     const pendingKey = () => 'ironwood_service_pending_' + dealId;
+    // The name Create will use: an unfinished project's own name, else the next free SERVICE name.
+    function nextName() {
+        let p = null;
+        try { p = JSON.parse(localStorage.getItem('ironwood_service_pending_' + dealId) || 'null'); } catch (e) { p = null; }
+        if (p && p.name && Date.now() - (p.at || 0) < 7 * 864e5) return p.name;
+        return ServicePlan.projectName(dealName, existingProjects || []);
+    }
     const pending = () => { try { const p = JSON.parse(localStorage.getItem(pendingKey()) || 'null'); return p && Date.now() - p.at < 7 * 864e5 ? p : null; } catch (e) { return null; } };
     const savePending = (p) => { try { localStorage.setItem(pendingKey(), JSON.stringify(Object.assign({ at: Date.now() }, p))); } catch (e) {} };
     // Zoho's answer as one plain clause: no "Error:" prefix, no JSON, no trailing full stop.
@@ -2023,13 +2049,16 @@
     // ---- Print: the request on one letter page ----
     const buildPrint = (footWord) => {
         const f = readForm();
+        // Nothing answered yet: a blank sheet to fill by hand, without the form's defaults (Repair, Normal,
+        // No materials, today's date, the default owner).
+        const blank = !(f.reportedBy || f.railType || (f.parts || []).length || String(f.work || '').trim() || f.billing);
         const e = (x) => esc(String(x == null ? '' : x).trim());
         const field = (label, value, wide) => '<div class="ps-f' + (wide ? ' wide' : '') + '"><span class="ps-l">' + label + '</span><span class="ps-v">' + (e(value) || '&nbsp;') + '</span></div>';
         const box = (label, value, tall) => '<div class="ps-f wide"><span class="ps-l">' + label + '</span><span class="ps-box' + (tall ? ' tall' : '') + '">' + (e(value) || '&nbsp;') + '</span></div>';
         const opts = (label, name, picked, wide) => {
             const grp = document.querySelector('[data-choices="' + name + '"]');
             const values = grp.getAttribute('data-values').split('|'), shownLabels = (grp.getAttribute('data-labels') || '').split('|');
-            const on = (Array.isArray(picked) ? picked : [picked]).filter(Boolean);
+            const on = blank ? [] : (Array.isArray(picked) ? picked : [picked]).filter(Boolean);
             const typed = (f.other || {})[name];
             // Answered: only the answer, in bold, so it reads at a glance. Unanswered: every choice with a box,
             // to tick by hand (Jeff, Dec 15 2026).
@@ -2039,13 +2068,13 @@
                 + values.map((v, vi) => '<span><span class="ps-cb' + (on.indexOf(v) !== -1 ? ' on' : '') + '"></span>' + e(shownLabels[vi] || v)
                     + (v === ServicePlan.OTHER[name] ? (typed ? ': ' + e(typed) : '<span class="ps-line"></span>') : '') + '</span>').join('') + '</span></div>';
         };
-        const owner = (role) => { const u = ownerOf(role); return u ? u.name : ''; };
-        const name = $('planName').textContent || (dealName ? ServicePlan.projectName(dealName, existingProjects || []) : '');
+        const owner = (role) => { const u = blank ? null : ownerOf(role); return u ? u.name : ''; };
+        const name = $('planName').textContent || (dealName ? nextName() : '');
         $('printSheet').innerHTML =
             '<div class="ps-head"><span class="ps-title">Service Request</span><span class="ps-sub">Ironwood Stair &amp; Rail<small>' + (footWord || 'Printed') + ' ' + e(dayLabel(todayIso())) + '</small></span></div>'
             + '<div class="ps-block"><div class="ps-grid">' + field('Deal', dealName, true) + field('Project', name, true) + '</div></div>'
             + '<div class="ps-block"><div class="ps-sec">REQUEST</div><div class="ps-grid">'
-            + opts('Reported by', 'reportedBy', f.reportedBy, true) + field('Caller details', (f.notes || {}).reportedBy, true) + field('Date reported', f.reportedLabel) + opts('Urgency', 'urgency', f.urgency) + '</div></div>'
+            + opts('Reported by', 'reportedBy', f.reportedBy, true) + field('Caller details', (f.notes || {}).reportedBy, true) + field('Date reported', blank ? '' : f.reportedLabel) + opts('Urgency', 'urgency', f.urgency) + '</div></div>'
             + '<div class="ps-block"><div class="ps-sec">CONTACT AND SITE</div><div class="ps-grid">'
             + field('On-site contact', f.contactName) + field('Phone', f.contactPhone) + field('Site address', f.site, true) + box('Site access', f.access) + '</div></div>'
             + '<div class="ps-block"><div class="ps-sec">WHAT AND WHERE</div><div class="ps-grid">'
@@ -2090,11 +2119,39 @@
         clearDraft(); draftDirty = false;
         const top = document.querySelector('.svc-main'); if (top) top.scrollTop = 0;
     });
+    // One letter page always: the sheet is measured at the page width (7.7 in) and, when taller than the
+    // page (10.2 in inside the margins), laid out wider and scaled down to fit.
+    const PAGE_W_IN = 7.7, PAGE_H_PX = 10.2 * 96 - 4;
+    const sheetHeight = (widthIn) => {
+        const probe = document.createElement('div');
+        probe.className = 'ps-doc';
+        probe.style.cssText = 'position:absolute;left:-30000px;top:0;visibility:hidden;width:' + widthIn + 'in';
+        probe.innerHTML = $('printSheet').innerHTML;
+        document.body.appendChild(probe);
+        const h = probe.offsetHeight;
+        probe.remove();
+        return h;
+    };
+    const sheetFit = () => {
+        const h = sheetHeight(PAGE_W_IN);
+        if (h <= PAGE_H_PX) return { scale: 1, widthIn: PAGE_W_IN };
+        let scale = PAGE_H_PX / h, widthIn = PAGE_W_IN / scale;
+        // Wider lines are shorter; measure again so the scale is no smaller than it needs to be.
+        const h2 = sheetHeight(widthIn);
+        scale = Math.min(1, PAGE_H_PX / h2, PAGE_W_IN / widthIn);
+        return { scale: scale, widthIn: widthIn };
+    };
+    const fitPrintSheet = () => {
+        const fit = sheetFit(), el = $('printSheet');
+        el.style.zoom = fit.scale === 1 ? '' : String(fit.scale);
+        el.style.width = fit.scale === 1 ? '' : fit.widthIn + 'in';
+    };
     $('printBtn').addEventListener('click', () => {
         buildPrint('Printed');
+        fitPrintSheet();
         try { window.print(); } catch (err) { console.warn('[service] print', err); }
     });
-    window.addEventListener('beforeprint', () => buildPrint('Printed'));
+    window.addEventListener('beforeprint', () => { buildPrint('Printed'); fitPrintSheet(); });
 
     // ---- The service sheet as a PDF (Jeff, Dec 15 2026): attached to the Service Request and the Deal on
     // Create; the function copies the Deal's attachments into the project's Documents. ----
@@ -2102,18 +2159,28 @@
     const sheetPdf = async () => {
         if (typeof html2pdf === 'undefined') await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js');
         buildPrint('Created');
-        // A detached copy: html2pdf lays it out in its own hidden container at the page width.
-        const sheet = document.createElement('div');
-        sheet.className = 'ps-doc';
-        sheet.style.width = '7.7in';
-        sheet.innerHTML = $('printSheet').innerHTML;
+        // A detached copy: html2pdf lays it out in its own hidden container at the page width. A tall
+        // sheet is laid out wider and scaled down, so it stays on one page.
+        const fit = sheetFit();
+        const doc = document.createElement('div');
+        doc.className = 'ps-doc';
+        doc.style.width = fit.widthIn + 'in';
+        doc.innerHTML = $('printSheet').innerHTML;
+        let sheet = doc;
+        if (fit.scale < 1) {
+            doc.style.transform = 'scale(' + fit.scale + ')';
+            doc.style.transformOrigin = 'top left';
+            sheet = document.createElement('div');
+            sheet.style.cssText = 'width:' + PAGE_W_IN + 'in;height:' + Math.floor(PAGE_H_PX) + 'px;overflow:hidden;background:#fff';
+            sheet.appendChild(doc);
+        }
         return html2pdf().set({ margin: 0.4, image: { type: 'png' }, html2canvas: { scale: 3, backgroundColor: '#ffffff' },
                                 jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }, pagebreak: { mode: ['avoid-all'] } })
             .from(sheet).outputPdf('blob');
     };
     const sheetName = (projectName) => String(projectName || 'Service request').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
 
-    const showDone = async (name, recId, sheetFailed) => {
+    const showDone = async (name, recId) => {
         const msg = $('ftrMsg');
         let link = '';
         try {
@@ -2121,7 +2188,7 @@
             link = (r && r.data && r.data[0] && r.data[0].Project_Link) || '';
         } catch (e) { console.warn('[service] read back', e); }
         msg.className = 'ftr-msg ok';
-        msg.innerHTML = 'Project created.' + (sheetFailed ? ' The service sheet PDF was not attached; use Print.' : '') + ' <button type="button" class="ftr-link" id="openRequest">Open the service request</button>'
+        msg.innerHTML = 'Project created. <button type="button" class="ftr-link" id="openRequest">Open the service request</button>'
             + (link && /^https:\/\//.test(link) ? ' <a class="ftr-link" href="' + esc(link) + '" target="_blank" rel="noopener">Open the project</a>' : '');
         const ob = $('openRequest');
         if (ob) ob.addEventListener('click', () => { try { ZOHO.CRM.UI.Record.open({ Entity: 'Service_Requests', RecordID: recId }); } catch (e) { console.warn(e); } });
@@ -2163,6 +2230,7 @@
                 $('spDeal').textContent = name || '';
                 $('spTitle').textContent = 'Creating the service project';
                 paint(0); draw('request', ''); tick();
+                $('spFoot').classList.remove('hidden');
                 $('spOverlay').classList.remove('hidden');
                 clearInterval(creep);
                 // A slow creep inside the current step only, so the bar never looks frozen.
@@ -2199,10 +2267,12 @@
                 return fn ? fn.stage : 0;
             },
             // A failure: the card stays open in red with the reason; Try again or Close.
-            fail: (title, text, retryLabel) => new Promise(resolve => {
+            // undone: what was saved was removed again, so no step shows as done.
+            fail: (title, text, retryLabel, undone) => new Promise(resolve => {
                 clearInterval(timer); clearInterval(creep);
                 const card = $('spOverlay').querySelector('.sp-card');
                 card.classList.add('failed');
+                if (undone) $('spSteps').querySelectorAll('.sp-step.done').forEach(x => x.classList.remove('done'));
                 $('spTitle').textContent = title;
                 $('spNow').textContent = 'Stopped';
                 $('spErrText').textContent = text;
@@ -2228,6 +2298,7 @@
                 clearInterval(timer); clearInterval(creep);
                 if (!ok) { $('spOverlay').classList.add('hidden'); return resolve(); }
                 paint(100); draw('done', ''); tick();
+                $('spFoot').classList.add('hidden');
                 $('spTitle').textContent = 'Service project created';
                 setTimeout(() => { $('spOverlay').classList.add('hidden'); resolve(); }, 1100);
             })
@@ -2245,7 +2316,7 @@
         btn.classList.add('busy');
         btn.innerHTML = '<span class="spin" aria-hidden="true"></span>Creating';
         msg.className = 'ftr-msg'; msg.dataset.result = '1';
-        let ok = false, warn = false, sheetFailed = false, text = '', recId = p0 && p0.name === payload.project_name ? (p0.recordId || '') : '';
+        let ok = false, warn = false, text = '', recId = p0 && p0.name === payload.project_name ? (p0.recordId || '') : '';
         // All or nothing (Jeff, Dec 15 2026): until the project exists, anything that fails is undone (the
         // Service Request record with its PDF, and the PDF on the Deal), so nothing is left behind and Create
         // starts clean. Once the project exists, Create again finishes it in place.
@@ -2354,16 +2425,20 @@
         }
         if (!ok) {
             let title, retry;
-            if (noProject) {
+            if (noProject && fresh) {
                 text += ' Nothing was created.' + await undo();
                 title = 'Service project not created'; retry = 'Try again';
+            } else if (noProject) {
+                // A retry of an earlier, unfinished run: its record and PDFs stay for the next try.
+                text += ' The service request from the earlier try is kept; Create again finishes it.';
+                title = 'Service project not finished'; retry = 'Create again';
             } else {
                 text += ' Create again finishes it; nothing is duplicated.';
                 title = 'Service project not finished'; retry = 'Create again';
             }
-            msg.className = 'ftr-msg ' + (noProject ? 'bad' : 'warn');
+            msg.className = 'ftr-msg ' + (noProject && fresh ? 'bad' : 'warn');
             msg.textContent = text;
-            const choice = await Progress.fail(title, text, retry);
+            const choice = await Progress.fail(title, text, retry, noProject && fresh);
             busy = false;
             btn.classList.remove('busy');
             btn.innerHTML = 'Create Service Project';
@@ -2381,7 +2456,7 @@
             (existingProjects = existingProjects || []).push(payload.project_name);
             doneLock = { snap: stateKey(), name: payload.project_name };
             btn.disabled = true;
-            await showDone(payload.project_name, recId, sheetFailed);
+            await showDone(payload.project_name, recId);
             refresh();
         }
     });
@@ -2439,7 +2514,8 @@
         // the Deal id the command passes as data.dealId.
         const passed = data && data.data && typeof data.data === 'object' ? data.data : {};
         dealId = String((data && ((data.EntityId && data.EntityId[0]) || data.recordId)) || passed.dealId || '');
-        fitWindow();
+        // The command sizes its own pop-up to the window; a resize there would overflow it.
+        if (!passed.dealId) fitWindow();
         booted = true;
         refresh();
         try {
@@ -2487,7 +2563,7 @@
             if (p0 && p0.recordId && !projectsFailed) {
                 const m = $('ftrMsg');
                 m.dataset.result = '1'; m.className = 'ftr-msg warn';
-                m.textContent = 'A saved service request has no project yet. Create Service Project finishes it.';
+                m.textContent = p0.name + ' was not finished. Create Service Project finishes it without duplicates.';
             }
         }
         fillOwners();
@@ -2499,7 +2575,10 @@
         if (restoredAt) {
             const m = $('ftrMsg');
             m.dataset.result = '1'; m.className = 'ftr-msg';
-            m.textContent = 'Draft restored from ' + S.fmt.dayTime(S.wallNow(restoredAt)) + '. Reset clears it.';
+            const note = 'Draft restored from ' + S.fmt.dayTime(S.wallNow(restoredAt)) + '. Reset clears it.';
+            m.textContent = note;
+            // A short note: then the footer goes back to what Create still needs.
+            setTimeout(() => { if (m.textContent === note) { delete m.dataset.result; refresh(); } }, 6000);
         }
     };
     fillOwners();

@@ -1,9 +1,10 @@
-// node dev-harness/service_draft.js . service.html -- Fill half the form, close (new page, same browser storage), reopen: the answers come back.
-const h = require(process.argv[2] + '/harness');
+// node dev-harness/service_draft.js -- Fill half the form, close (new page, same browser storage), reopen: the answers come back.
+const path = require('path');
+const h = require(process.argv[2] ? path.resolve(process.argv[2], 'harness') : path.join(__dirname, 'harness'));
 const puppeteer = null;
 const DEAL = { id: '9001', Deal_Name: 'M - STAIR & RAIL - 12 Test St SW', Stage: 'Closed Won', Owner: { name: 'Sam', email: 's@x.test' }, Account_Name: { name: 'M' }, Contact_Name: { name: 'Dana Fox', id: 'c1' } };
 (async () => {
-  const { browser, page } = await h.open({ file: process.argv[3], width: 740, height: 640, nowMs: Date.UTC(2026, 11, 15, 18, 0), stub: { dealId: '9001', deal: DEAL } });
+  const { browser, page } = await h.open({ file: process.argv[3] ? path.resolve(process.argv[3]) : path.join(__dirname, '..', 'service.html'), width: 740, height: 640, nowMs: Date.UTC(2026, 11, 15, 18, 0), stub: { dealId: '9001', deal: DEAL } });
   await new Promise(r => setTimeout(r, 1200));
   const fresh = await page.evaluate(() => document.getElementById('ftrMsg').textContent);
   await page.evaluate(() => {

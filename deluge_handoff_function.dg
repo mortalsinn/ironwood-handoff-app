@@ -1727,10 +1727,13 @@ if(isReusedProject == "no" && firstOwnerEmail != "" && firstTaskName != "")
 			kickoffSubject = "First task assigned to you: " + projectName;
 			kickoffBody = "<p>A new job has been handed off to production. The first task on the project is assigned to you.</p>";
 		}
-		kickoffBody = kickoffBody + "<p><b>Project:</b> " + projectName + "<br/><b>First task:</b> " + firstTaskName + "</p>";
+		// The values are escaped: a Deal name such as "STAIR & RAIL" must not read as HTML.
+		kName = projectName.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+		kTask = firstTaskName.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+		kickoffBody = kickoffBody + "<p><b>Project:</b> " + kName + "<br/><b>First task:</b> " + kTask + "</p>";
 		if(payloadData.get("job_address") != null && payloadData.get("job_address") != "")
 		{
-			kickoffBody = kickoffBody + "<p><b>Site:</b> " + payloadData.get("job_address") + "</p>";
+			kickoffBody = kickoffBody + "<p><b>Site:</b> " + payloadData.get("job_address").toString().replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;") + "</p>";
 		}
 		if(payloadData.get("install_date_label") != null && payloadData.get("install_date_label") != "")
 		{
@@ -2289,12 +2292,19 @@ if(srId != "" && newProjectId != "")
 }
 // =====================================
 // ACCOUNTING HEADS-UP (charged service, Dec 2026)
-// The Service form sends accounting_email {subject, html} only for a charged service. Sent once,
-// on a new project, to accounting@ironwoodstairs.com with the service sheet PDF; __PROJECT_LINK__
-// becomes the project link. The Ready to invoice email follows from sync_service_status.
+// The Service form sends accounting_email {subject, html} only for a charged service. Sent once
+// per Service Request (its Accounting Notice Sent field records it, so a retry after a stopped run
+// still sends it, and never twice) to accounting@ironwoodstairs.com with the service sheet PDF;
+// __PROJECT_LINK__ becomes the project link. The Ready to invoice email follows from sync_service_status.
 // =====================================
 acctMail = payloadData.get("accounting_email");
-if(acctMail != null && isReusedProject == "no" && newProjectId != "")
+acctDue = false;
+if(acctMail != null && newProjectId != "" && srId != "")
+{
+	acctRec = zoho.crm.getRecordById("Service_Requests",srId.toLong());
+	acctDue = acctRec != null && ifnull(acctRec.get("Accounting_Notice_Sent"),"") == "";
+}
+if(acctDue)
 {
 	try
 	{
@@ -2322,6 +2332,7 @@ if(acctMail != null && isReusedProject == "no" && newProjectId != "")
 				message :acctBody
 			]
 		}
+		zoho.crm.updateRecord("Service_Requests",srId.toLong(),{"Accounting_Notice_Sent":zoho.currenttime.toString("yyyy-MM-dd'T'HH:mm:ss") + "-06:00"});
 		docNote = docNote + " Accounting: notified.";
 	}
 	catch (eAc)
