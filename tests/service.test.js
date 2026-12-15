@@ -206,7 +206,7 @@ test('Service Request status follows the project, forward only; manual records g
     assert.ok(/if\(status == "Done" && ifnull\(rec\.get\("Billing"\),""\) == "Charge" && ifnull\(rec\.get\("Invoice_Notice_Sent"\),""\) == "" && createdDay >= 20261215\)\s*\{\s*inScope = true;/.test(sync));
     // Deluge has no while or throw.
     assert.equal(/\bwhile\s*\(|\bthrow\b/.test(sync.split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')), false);
-    assert.ok(/if\(errCode == "6404" && status != "Done"\)\s*\{\s*zoho\.crm\.updateRecord\("Service_Requests",rec\.get\("id"\)\.toLong\(\),\{"Status":"Cancelled"\}\);/.test(sync));
+    assert.ok(/if\(errCode == "6404"\)\s*\{\s*if\(status != "Done"\)\s*\{\s*zoho\.crm\.updateRecord\("Service_Requests",rec\.get\("id"\)\.toLong\(\),\{"Status":"Cancelled"\}\);/.test(sync));
     // create_handoff_tasks moves a new request to Scheduled, only from Requested or blank.
     assert.ok(/srMap\.put\("Status","Scheduled"\);/.test(dg));
     assert.ok(/ifnull\(srNow\.get\("Status"\),""\) == "Requested"/.test(dg));

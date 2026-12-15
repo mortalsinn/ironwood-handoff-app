@@ -61,10 +61,13 @@ void schedule.sync_service_status()
 						{
 							errCode = ifnull(resp.get("error").get("code"),"").toString();
 						}
-						if(errCode == "6404" && status != "Done")
+						if(errCode == "6404")
 						{
-							zoho.crm.updateRecord("Service_Requests",rec.get("id").toLong(),{"Status":"Cancelled"});
-							moved = moved + 1;
+							if(status != "Done")
+							{
+								zoho.crm.updateRecord("Service_Requests",rec.get("id").toLong(),{"Status":"Cancelled"});
+								moved = moved + 1;
+							}
 						}
 						else if(tasks != null && tasks.size() > 0)
 						{
