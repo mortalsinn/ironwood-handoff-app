@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 92 | 2026-12-15 | Service Request Cancelled status (CRM field + function) | Improvement | Status now has Cancelled (added by API). The hourly sync_service_status leaves Cancelled and Done records alone, and marks a request Cancelled when its project was deleted (Projects answers 6404). Saved in Zoho and run once Dec 15 (0 checked, no errors); the schedule "Service Request Status Sync" is on, hourly. | |
 
 ## Workflow (no change to the live product)
 

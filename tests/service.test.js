@@ -181,6 +181,9 @@ test('Service Request status follows the project, forward only; manual records g
     assert.ok(/if\(ifnull\(rank\.get\(newStatus\),0\) > ifnull\(rank\.get\(status\),0\)\)/.test(sync), 'never moves a status back');
     assert.ok(/if\(closed == total\)\s*\{\s*newStatus = "Done";/.test(sync));
     assert.ok(/connection:"zoho_projects_connection"/.test(sync));
+    // Cancelled: never touched; a deleted project (6404) marks its request Cancelled.
+    assert.ok(/if\(status != "Done" && status != "Cancelled" && pid != ""\)/.test(sync));
+    assert.ok(/if\(errCode == "6404"\)\s*\{\s*zoho\.crm\.updateRecord\("Service_Requests",rec\.get\("id"\)\.toLong\(\),\{"Status":"Cancelled"\}\);/.test(sync));
     // create_handoff_tasks moves a new request to Scheduled, only from Requested or blank.
     assert.ok(/srMap\.put\("Status","Scheduled"\);/.test(dg));
     assert.ok(/ifnull\(srNow\.get\("Status"\),""\) == "Requested"/.test(dg));
