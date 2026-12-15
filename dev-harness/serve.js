@@ -85,7 +85,7 @@ const PANEL_JS = `
 `;
 
 function pickerPage() {
-    const items = DEALS.map(d => `<li><a href="/deal/${d.id}">${esc(d.title)}</a><div class="n">${esc(d.deal.Deal_Name)}</div><div class="n">${esc(d.note)}</div></li>`).join('');
+    const items = DEALS.map(d => `<li><a href="/deal/${d.id}">${esc(d.title)}</a> &middot; <a href="/deal/${d.id}/service">Service</a><div class="n">${esc(d.deal.Deal_Name)}</div><div class="n">${esc(d.note)}</div></li>`).join('');
     return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Handoff Test Copy</title><style>
 body { margin: 0; background: #0f172a; color: #e2e8f0; font: 15px/1.5 system-ui, sans-serif; }
@@ -99,8 +99,8 @@ a { color: #7dd3fc; font-weight: 600; font-size: 16px; text-decoration: none; } 
 Each browser keeps its own draft per deal; Reset in the form starts over.</p><ul>${items}</ul></main></body></html>`;
 }
 
-function widgetPage(d) {
-    let html = fs.readFileSync(INDEX, 'utf8');
+function widgetPage(d, file) {
+    let html = fs.readFileSync(file || INDEX, 'utf8');
     const cfg = {
         dealId: d.id,
         deal: Object.assign({ id: d.id, Stage: 'Closed Won', Owner: { name: 'Sam Sales', email: 'sam@example.test' } }, d.deal),
@@ -130,6 +130,13 @@ const server = http.createServer((req, res) => {
     try {
         if (url.pathname === '/' || url.pathname === '/index.html') return send(200, 'text/html; charset=utf-8', pickerPage());
         if (url.pathname === '/zoho-stub.js') return send(200, 'application/javascript; charset=utf-8', fs.readFileSync(STUB, 'utf8'));
+        // The Service page (service.html) on the same sample deals: /deal/<id>/service
+        const sv = /^\/deal\/(\d+)\/service\/?$/.exec(url.pathname);
+        if (sv) {
+            const d = DEALS.find(x => x.id === sv[1]);
+            if (!d) return send(404, 'text/plain; charset=utf-8', 'No such sample deal.');
+            return send(200, 'text/html; charset=utf-8', widgetPage(d, path.join(ROOT, 'service.html')));
+        }
         const m = /^\/deal\/(\d+)\/?$/.exec(url.pathname);
         if (m) {
             const d = DEALS.find(x => x.id === m[1]);
