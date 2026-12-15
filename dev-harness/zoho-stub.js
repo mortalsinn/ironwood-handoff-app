@@ -41,6 +41,11 @@
             return ok({ data: [{ code: 'SUCCESS', details: { id: id } }] }); }
           return ok({ data: [{ code: 'SUCCESS', details: { id: 'n1' } }] }); },
         updateRecord: (o) => { log.push(['update', o]); return ok({ data: [{ code: 'SUCCESS' }] }); },
+        // Attachments (the Service widget's PDF sheet): kept in window.__ATTACH as { Entity, RecordID, Name, size, type }.
+        attachFile: (o) => { const f = (o && o.File) || {}; (window.__ATTACH = window.__ATTACH || []).push({ Entity: o.Entity, RecordID: o.RecordID, Name: f.Name,
+          size: f.Content && f.Content.size, type: f.Content && f.Content.type });
+          if (f.Content && f.Content.arrayBuffer) f.Content.arrayBuffer().then(b => { let t = ''; new Uint8Array(b).forEach(x => { t += String.fromCharCode(x); }); window.__LAST_PDF_B64 = btoa(t); });
+          return ok({ data: [{ code: 'SUCCESS', details: { id: 'att' + window.__ATTACH.length } }] }); },
         deleteRecord: () => ok({ data: [{ code: 'SUCCESS' }] }),
         getAllUsers: () => ok({ users: users.map(u => ({ id: u.id, full_name: u.name, email: u.email })) }),
         getOrgVariable: () => ok({ Success: { Content: '' } })

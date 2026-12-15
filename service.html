@@ -182,26 +182,27 @@
            blank sheet can be filled by hand. */
         #printSheet { display: none; }
         @page { size: letter; margin: 0.4in; }
+        .ps-doc { color: #000; background: #fff; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; font-size: 9pt; line-height: 1.25; }
+        .ps-doc .ps-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5pt solid #000; padding-bottom: 3pt; margin-bottom: 4pt; }
+        .ps-doc .ps-title { font-size: 14pt; font-weight: 700; }
+        .ps-doc .ps-sub { font-size: 9pt; }
+        .ps-doc .ps-sec { margin: 5pt 0 1pt; font-size: 8.5pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border-bottom: .5pt solid #888; padding-bottom: 1pt; }
+        .ps-doc .ps-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14pt; }
+        .ps-doc .ps-f { display: flex; gap: 6pt; align-items: baseline; padding: 1.6pt 0; break-inside: avoid; }
+        .ps-doc .ps-f.wide { grid-column: 1 / -1; }
+        .ps-doc .ps-l { flex: none; width: 104pt; font-weight: 600; }
+        .ps-doc .ps-v { flex: 1; min-height: 11pt; border-bottom: .5pt solid #999; white-space: pre-wrap; }
+        .ps-doc .ps-box { flex: 1; min-height: 24pt; border: .5pt solid #999; padding: 2pt 4pt; white-space: pre-wrap; }
+        .ps-doc .ps-opts { flex: 1; display: flex; flex-wrap: wrap; gap: 2pt 10pt; }
+        .ps-doc .ps-cb { position: relative; display: inline-block; width: 8pt; height: 8pt; border: .75pt solid #000; margin-right: 3pt; vertical-align: -1pt; }
+        .ps-doc .ps-cb.on::after { content: ""; position: absolute; left: 2.3pt; top: .2pt; width: 2.4pt; height: 5pt; border: solid #000; border-width: 0 1.2pt 1.2pt 0; transform: rotate(45deg); }
+        .ps-doc .ps-box.tall { min-height: 44pt; }
+        .ps-doc .ps-line { display: inline-block; width: 70pt; border-bottom: .5pt solid #999; margin-left: 3pt; }
+        .ps-doc .ps-foot { margin-top: 8pt; font-size: 8pt; color: #444; }
         @media print {
             html, body { height: auto; background: #fff; }
             #appContainer { display: none !important; }
-            #printSheet { display: block; color: #000; font-size: 9pt; line-height: 1.25; }
-            .ps-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5pt solid #000; padding-bottom: 3pt; margin-bottom: 4pt; }
-            .ps-title { font-size: 14pt; font-weight: 700; }
-            .ps-sub { font-size: 9pt; }
-            .ps-sec { margin: 5pt 0 1pt; font-size: 8.5pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border-bottom: .5pt solid #888; padding-bottom: 1pt; }
-            .ps-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14pt; }
-            .ps-f { display: flex; gap: 6pt; align-items: baseline; padding: 1.6pt 0; break-inside: avoid; }
-            .ps-f.wide { grid-column: 1 / -1; }
-            .ps-l { flex: none; width: 104pt; font-weight: 600; }
-            .ps-v { flex: 1; min-height: 11pt; border-bottom: .5pt solid #999; white-space: pre-wrap; }
-            .ps-box { flex: 1; min-height: 24pt; border: .5pt solid #999; padding: 2pt 4pt; white-space: pre-wrap; }
-            .ps-opts { flex: 1; display: flex; flex-wrap: wrap; gap: 2pt 10pt; }
-            .ps-cb { position: relative; display: inline-block; width: 8pt; height: 8pt; border: .75pt solid #000; margin-right: 3pt; vertical-align: -1pt; }
-            .ps-cb.on::after { content: ""; position: absolute; left: 2.3pt; top: .2pt; width: 2.4pt; height: 5pt; border: solid #000; border-width: 0 1.2pt 1.2pt 0; transform: rotate(45deg); }
-            .ps-box.tall { min-height: 44pt; }
-            .ps-line { display: inline-block; width: 70pt; border-bottom: .5pt solid #999; margin-left: 3pt; }
-            .ps-foot { margin-top: 8pt; font-size: 8pt; color: #444; }
+            #printSheet { display: block; }
         }
         .cfm-wrap { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(15,23,42,.35); }
         .cfm { width: min(360px, calc(100vw - 32px)); padding: 18px; border-radius: 10px; background: var(--c-bg); box-shadow: var(--c-shadow); }
@@ -352,7 +353,7 @@
         </div>
     </footer>
 </div>
-<div id="printSheet" aria-hidden="true"></div>
+<div id="printSheet" class="ps-doc" aria-hidden="true"></div>
 
 <script>
         /* ==== SCHEDULER: BEGIN (pure, no page access; tested by tests/scheduler.test.js) ==== */
@@ -1792,7 +1793,7 @@
         throw err;
     };
     // ---- Print: the request on one letter page ----
-    const buildPrint = () => {
+    const buildPrint = (footWord) => {
         const f = readForm();
         const e = (x) => esc(String(x == null ? '' : x).trim());
         const field = (label, value, wide) => '<div class="ps-f' + (wide ? ' wide' : '') + '"><span class="ps-l">' + label + '</span><span class="ps-v">' + (e(value) || '&nbsp;') + '</span></div>';
@@ -1816,7 +1817,7 @@
             + '<div class="ps-sec">Contact and site</div><div class="ps-grid">'
             + field('On-site contact', f.contactName) + field('Phone', f.contactPhone) + field('Site address', f.site, true) + box('Site access', f.access) + '</div>'
             + '<div class="ps-sec">What and where</div><div class="ps-grid">'
-            + opts('Areas', 'area', f.areas || [], true) + field('Location', f.location, true) + field('Installed on', f.origInstallLabel)
+            + opts('Areas', 'area', f.areas || [], true) + field('Location', f.location, true)
             + '<div class="ps-f wide"><span class="ps-l">What needs service</span><span class="ps-opts">'
             + ServicePlan.PARTS.map(pt => { const got = (f.parts || []).find(x => x.name === pt.name);
                 return '<span><span class="ps-cb' + (got ? ' on' : '') + '"></span>' + e(pt.name)
@@ -1825,14 +1826,14 @@
             + '</span></div>'
             + '</div>'
             + '<div class="ps-sec">Service</div><div class="ps-grid">'
-            + opts('Service type', 'type', val('type'), true) + box('What needs doing', f.work, true) + opts('Likely cause', 'cause', f.cause, true) + field('Cause details', (f.notes || {}).cause, true) + '</div>'
+            + opts('Service type', 'type', val('type'), true) + box('What needs doing', f.work, true) + opts('Likely cause', 'cause', f.cause, true) + field('Cause details', (f.notes || {}).cause, true) + field('Installed on', f.origInstallLabel) + '</div>'
             + '<div class="ps-sec">Billing, materials and labour</div><div class="ps-grid">'
             + opts('Billing', 'billing', f.billing) + opts('Materials needed', 'materials', val('materials')) + field('Billing notes', (f.notes || {}).billing, true)
             + box('Materials list', f.materials === 'Yes' ? f.materialList : '') + opts('Source', 'materialFrom', f.materials === 'Yes' ? f.materialFrom : '', true)
             + field('Crew size', f.crew) + field('Estimated hours', f.hours) + box('Specs and shop instructions', f.specs) + '</div>'
             + '<div class="ps-sec">Schedule</div><div class="ps-grid">'
             + field('Preferred date', f.dateLabel) + field('Service owner', owner('SERVICE')) + field('Invoice', f.billing === 'Charge' ? owner('INVOICE') : '') + '</div>'
-            + '<div class="ps-foot">Printed ' + e(dayLabel(todayIso())) + '</div>';
+            + '<div class="ps-foot">' + (footWord || 'Printed') + ' ' + e(dayLabel(todayIso())) + '</div>';
     };
     $('resetBtn').addEventListener('click', async () => {
         const ok = await confirmBox('Clear every answer on this form?', 'Reset');
@@ -1853,12 +1854,29 @@
         const top = document.querySelector('.svc-main'); if (top) top.scrollTop = 0;
     });
     $('printBtn').addEventListener('click', () => {
-        buildPrint();
+        buildPrint('Printed');
         try { window.print(); } catch (err) { console.warn('[service] print', err); }
     });
-    window.addEventListener('beforeprint', buildPrint);
+    window.addEventListener('beforeprint', () => buildPrint('Printed'));
 
-    const showDone = async (name, recId) => {
+    // ---- The service sheet as a PDF (Jeff, Dec 15 2026): attached to the Service Request and the Deal on
+    // Create; the function copies the Deal's attachments into the project's Documents. ----
+    const loadScript = (src) => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+    const sheetPdf = async () => {
+        if (typeof html2pdf === 'undefined') await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js');
+        buildPrint('Created');
+        // A detached copy: html2pdf lays it out in its own hidden container at the page width.
+        const sheet = document.createElement('div');
+        sheet.className = 'ps-doc';
+        sheet.style.width = '7.7in';
+        sheet.innerHTML = $('printSheet').innerHTML;
+        return html2pdf().set({ margin: 0.4, image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2, backgroundColor: '#ffffff' },
+                                jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }, pagebreak: { mode: ['avoid-all'] } })
+            .from(sheet).outputPdf('blob');
+    };
+    const sheetName = (projectName) => String(projectName || 'Service request').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
+
+    const showDone = async (name, recId, sheetFailed) => {
         const msg = $('ftrMsg');
         let link = '';
         try {
@@ -1866,7 +1884,7 @@
             link = (r && r.data && r.data[0] && r.data[0].Project_Link) || '';
         } catch (e) { console.warn('[service] read back', e); }
         msg.className = 'ftr-msg ok';
-        msg.innerHTML = 'Project created. <button type="button" class="ftr-link" id="openRequest">Open the service request</button>'
+        msg.innerHTML = 'Project created.' + (sheetFailed ? ' The service sheet PDF was not attached; use Print.' : '') + ' <button type="button" class="ftr-link" id="openRequest">Open the service request</button>'
             + (link && /^https:\/\//.test(link) ? ' <a class="ftr-link" href="' + esc(link) + '" target="_blank" rel="noopener">Open the project</a>' : '');
         const ob = $('openRequest');
         if (ob) ob.addEventListener('click', () => { try { ZOHO.CRM.UI.Record.open({ Entity: 'Service_Requests', RecordID: recId }); } catch (e) { console.warn(e); } });
@@ -1883,7 +1901,7 @@
         btn.classList.add('busy');
         btn.innerHTML = '<span class="spin" aria-hidden="true"></span>Creating';
         msg.className = 'ftr-msg'; msg.dataset.result = '1';
-        let ok = false, warn = false, text = '', recId = p0 && p0.name === payload.project_name ? (p0.recordId || '') : '';
+        let ok = false, warn = false, sheetFailed = false, text = '', recId = p0 && p0.name === payload.project_name ? (p0.recordId || '') : '';
         // 1. The Service Request record. No record, no project.
         if (!recId) {
             msg.textContent = 'Saving the service request.';
@@ -1893,6 +1911,13 @@
                     accountId: dealAccountId, ownerId: dealOwnerId, reportedIso: dates.reported.get(), origInstallIso: dates.origInstall.get(),
                     dateIso: dates.svcDate.get() }));
                 savePending({ name: payload.project_name, recordId: recId });
+                msg.textContent = 'Saving the service sheet.';
+                try {
+                    const pdf = await sheetPdf();
+                    const fname = sheetName(payload.project_name);
+                    await ZOHO.CRM.API.attachFile({ Entity: 'Service_Requests', RecordID: recId, File: { Name: fname, Content: pdf } });
+                    await ZOHO.CRM.API.attachFile({ Entity: 'Deals', RecordID: dealId, File: { Name: fname, Content: pdf } });
+                } catch (ePdf) { sheetFailed = true; console.warn('[service] sheet pdf', ePdf); }
             } catch (e) {
                 const why = zohoText(e);
                 text = (e && e.field ? 'Zoho CRM rejected the ' + e.field + ' field.'
@@ -1941,7 +1966,7 @@
             (existingProjects = existingProjects || []).push(payload.project_name);
             doneLock = { snap: stateKey(), name: payload.project_name };
             btn.disabled = true;
-            await showDone(payload.project_name, recId);
+            await showDone(payload.project_name, recId, sheetFailed);
             refresh();
         } else {
             msg.className = 'ftr-msg ' + (warn ? 'warn' : 'bad');

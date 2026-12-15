@@ -188,6 +188,15 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   check(rec.Caller_Details === 'Sam, Brookfield site super, 403-555-0100' && rec.Cause_Details === 'Drywaller dented two spindles' && rec.Billing_Notes === 'PO 4471'
     && rec.Product_Details === 'Spindles (metal)\nTreads, risers or stringers\nOther: Newel cap' && JSON.stringify(rec.Product) === '["Wood railing","Stairs","Other"]' && rec.Other_Details === 'Area: Loft landing' && rec.Preferred_Date === '2026-12-30' && rec.Estimated_Hours === 4, 'Service Request record: every note and detail field');
   check(/Project created/.test(res.msg) && res.off && /Created/.test(res.btn), 'Created shown, button locked');
+  const att = await page.evaluate(() => window.__ATTACH || []);
+  check(att.length === 2 && att[0].Entity === 'Service_Requests' && att[0].RecordID === rec.id && att[1].Entity === 'Deals' && att[1].RecordID === '9001'
+    && att.every(a => a.Name === 'SERVICE - Madison Vercammen - STAIR & RAIL - 12 Test St SW.pdf' && a.type === 'application/pdf' && a.size > 20000), 'service sheet PDF attached to the Service Request and the Deal: ' + JSON.stringify(att));
+  check(!/not attached/.test(res.msg), 'no sheet warning');
+  const pdfB64 = await page.evaluate(() => window.__LAST_PDF_B64 || '');
+  if (pdfB64) { const pf = path.join(tmp, 'sheet.pdf'); fs.writeFileSync(pf, Buffer.from(pdfB64, 'base64'));
+    const sp = execFileSync('pdfinfo', [pf]).toString().match(/Pages:\s+(\d+)/)[1];
+    check(sp === '1', 'attached sheet is one letter page (' + sp + ')');
+    if (process.env.SHOTS) fs.copyFileSync(pf, path.join(process.env.SHOTS, 'service-sheet.pdf')); }
 
   // Created lock holds until an answer changes, then SERVICE 2
   await pickDate(page, 'svcDate', '2026-12-30'); await sleep(100);

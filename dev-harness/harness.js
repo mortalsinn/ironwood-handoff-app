@@ -14,6 +14,8 @@ exports.open = async (o = {}) => {
   page.on('request', r => {
     const u = r.url();
     if (u.includes('ZohoEmbededAppSDK')) return r.respond({ status: 200, contentType: 'application/javascript', body: STUB });
+    // The Service widget's PDF library, served from a local copy (the harness allows no network).
+    if (u.includes('html2pdf.bundle.min.js')) return r.respond({ status: 200, contentType: 'application/javascript', body: require('fs').readFileSync(require('path').join(__dirname, 'vendor', 'html2pdf.bundle.min.js')) });
     if (u.startsWith('file:') || u.startsWith('data:')) return r.continue();
     return r.respond({ status: 404, body: '' });
   });

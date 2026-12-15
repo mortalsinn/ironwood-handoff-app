@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 103 | 2026-12-15 | Service sheet PDF (widget) | New | Jeff: the filled-in sheet must be viewable after submit. On Create the form makes a one-page letter PDF of the service sheet ("SERVICE - <Deal>.pdf", same layout as Print, "Created <date>") and attaches it to the Service Request record and the Deal's Attachments; create_handoff_tasks already copies the Deal's attachments into the project's Documents, so the project gets it too. Fail-open: if the PDF cannot be made the project is still created and the footer says to use Print. PDF library html2pdf.js 0.10.2 from cdnjs, loaded only on Create. | |
 
 ## Workflow (no change to the live product)
 
