@@ -7,7 +7,6 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
-| 104 | 2026-12-15 | Service form: draft kept per Deal (widget) | Improvement | Jeff: closing the pop-up half way lost the answers. Every answer is saved as a draft for that Deal in the browser as it is typed (not the Deal's own fill); reopening the form on the Deal brings it back with "Draft restored from <time>. Reset clears it." Create and Reset clear the draft; drafts older than 30 days are ignored. | |
 
 ## Workflow (no change to the live product)
 
@@ -29,6 +28,7 @@ Checks, automation and tooling. They change nothing customers see.
 
 | Date live | # | Area | Type | Change | Commit | Release |
 |---|---|---|---|---|---|---|
+| 2026-12-15 | 104 | Service form: draft kept per Deal (widget) | Improvement | Jeff: closing the pop-up half way lost the answers. Every answer is saved as a draft for that Deal in the browser as it is typed (not the Deal's own fill); reopening the form on the Deal brings it back with "Draft restored from <time>. Reset clears it." Create and Reset clear the draft; drafts older than 30 days are ignored. | dbed019 | dbed019 |
 | 2026-12-15 | 103 | Service sheet PDF (widget) | New | Jeff: the filled-in sheet must be viewable after submit. On Create the form makes a one-page letter PDF of the service sheet ("SERVICE - <Deal>.pdf", same layout as Print, "Created <date>") and attaches it to the Service Request record and the Deal's Attachments; create_handoff_tasks already copies the Deal's attachments into the project's Documents, so the project gets it too. Fail-open: if the PDF cannot be made the project is still created and the footer says to use Print. PDF library html2pdf.js 0.10.2 from cdnjs, loaded only on Create. | 63992e6 | 63992e6 |
 | 2026-12-15 | 102 | Service form: Originally installed on (widget) | Improvement | Jeff: the past-only install date looked like a broken service-date picker. Renamed "Originally installed on" and moved under Likely cause in the Service section, away from the parts; the Preferred service date stays under Schedule. | 2300848 | 2300848 |
 | 2026-12-15 | 101 | Service form: part and material in one pill (widget) | Improvement | Jeff: the Wood / Metal pop-out needed to be cleaner. A picked part and its material now read as one pill ("✓ Spindles|Wood Metal", the picked material filled), instead of a separate grey box beside the part; Other's Which part box sits inside its pill. | b31f512 | b31f512 |
