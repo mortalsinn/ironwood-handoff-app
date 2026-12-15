@@ -2125,6 +2125,35 @@ catch (e)
 {
 	docNote = docNote + " Notes: FAILED " + e.toString();
 }
+// =====================================
+// SERVICE REQUEST RECORD (Create Service Project, Dec 2026)
+// The Service widget saves a "Service Requests" record first and sends its id. The record gets
+// the project id and its gantt link, on a new project and on a re-used one. A handoff sends no id.
+// Fail-open and reported in the result line.
+// =====================================
+srId = ifnull(payloadData.get("service_request_id"),"").toString().trim();
+if(srId != "" && newProjectId != "")
+{
+	try
+	{
+		srMap = Map();
+		srMap.put("Project_ID",newProjectId);
+		srMap.put("Project_Link","https://projects.zoho.com/portal/" + portalId + "#zp/projects/" + newProjectId + "/tasks/custom-view/1768463000003199003/gantt?group_by=none");
+		srResp = zoho.crm.updateRecord("Service_Requests",srId.toLong(),srMap);
+		if(srResp != null && srResp.get("id") != null)
+		{
+			docNote = docNote + " Service request: linked.";
+		}
+		else
+		{
+			docNote = docNote + " Service request: FAILED " + srResp.toString();
+		}
+	}
+	catch (eSr)
+	{
+		docNote = docNote + " Service request: FAILED " + eSr.toString();
+	}
+}
 msNote = msNote + docNote;
 standalone.set_handoff_progress(dealId,"8",progTotal.toString(),progTotal.toString(),"");
 // =====================================

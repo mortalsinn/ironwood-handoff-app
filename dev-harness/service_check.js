@@ -41,8 +41,9 @@ const FULL = { reportedBy: 'Builder', urgency: 'Urgent', access: 'Lockbox 4412. 
 const REQ = { reportedBy: 'Customer' };
 const create = async (page) => {
   await page.evaluate(() => { window.__LAST_PAYLOAD = null; document.getElementById('createBtn').click(); });
-  await sleep(1200);
-  return page.evaluate(() => ({ p: window.__LAST_PAYLOAD, msg: document.getElementById('ftrMsg').textContent }));
+  await sleep(1500);
+  return page.evaluate(() => ({ p: window.__LAST_PAYLOAD, rec: window.__LAST_RECORD || null, msg: document.getElementById('ftrMsg').textContent,
+    links: { request: !!document.getElementById('openRequest'), project: (document.querySelector('#ftrMsg a.ftr-link') || {}).href || '' } }));
 };
 const names = (p) => (p.ordered_tasks || []).map(t => t.name);
 (async () => {
@@ -74,6 +75,16 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   let r = await create(page);
   let p = r.p;
   check(!!p, 'payload sent: "' + r.msg + '"');
+  const rec = r.rec || {};
+  check(p && rec.id && p.service_request_id === rec.id, 'service_request_id in the payload: ' + (p && p.service_request_id));
+  check(rec.Name === p.project_name && rec.Deal && rec.Deal.id === '9001' && rec.Contact && rec.Contact.id === 'c1' && rec.Status === 'Requested'
+    && rec.Billing === 'Charge' && rec.Service_Type === 'Repair' && rec.Reported_By === 'Builder' && rec.Urgency === 'Urgent' && rec.On_site_Contact === 'Dana Fox'
+    && rec.Site_Phone === '403-555-0142' && rec.Site_Address === '12 Test St SW' && rec.Area === 'Main stair' && rec.Location === 'Upper landing'
+    && JSON.stringify(rec.Product) === '["Wood railing","Stairs"]' && rec.Original_Install_Date === '2026-06-25' && rec.Likely_Cause === 'Workmanship'
+    && rec.Materials_Needed === 'Yes' && rec.Material_From === 'Wood shop' && rec.Crew_Size === 2 && rec.Estimated_Hours === 3 && rec.Preferred_Date === '2026-12-23'
+    && /Oak balusters/.test(rec.Materials) && /Match the stain/.test(rec.Shop_Instructions) && /Lockbox/.test(rec.Site_Access) && /^\d{4}-\d{2}-\d{2}$/.test(rec.Date_Reported),
+    'Service Requests record: every answer, Deal and Contact linked');
+  check(r.links.request && /zp\/projects\/1768463000099990001/.test(r.links.project), 'links to the record and the project');
   check(p && p.project_name === 'SERVICE - Test Customer - RAIL - 12 Test St SW', 'project name ' + (p && p.project_name));
   check(p && JSON.stringify(names(p)) === JSON.stringify(['[Service] Schedule Service with Customer', '[Service] Order Materials (Oak balusters x2, Brass pins)',
     '[Service] Manufacture Materials (Wood shop)', '[Service] Perform Service Work (crew of 2)', '[Service] Service Photos', '[Service] Follow Up with Customer', '[Service] Send Final Invoice']), 'tasks: ' + (p && names(p).join(' | ')));
@@ -129,6 +140,14 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   if (p) fs.writeFileSync(path.join(tmp, 'service-supplier.json'), JSON.stringify(p));
   const errs = logs.filter(l => /PAGEERROR/.test(l));
   check(!errs.length, 'no page errors ' + errs.join('; '));
+  await browser.close();
+
+  // 5. The record insert fails: no project, the error in view.
+  ({ browser, page, logs } = await h.open({ file: FILE, nowMs: Date.UTC(2026, 11, 15, 16, 0), stub: { dealId: '9001', deal: DEAL, srFail: true } }));
+  await sleep(500);
+  await fill(page, { reportedBy: 'Customer', billing: 'Charge', work: 'Fix.', materials: 'No', crew: '1', hours: '1' });
+  r = await create(page);
+  check(!r.p && /service request was not saved/.test(r.msg) && /No project was created/.test(r.msg), 'record insert fails: no project, "' + r.msg + '"');
   await browser.close();
 
   // Shape: the same task keys and types as a live Handoff payload, lists, hours, names.

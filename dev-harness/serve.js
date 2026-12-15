@@ -56,7 +56,15 @@ const PANEL_JS = `
   function show(p) {
     var el = document.getElementById('tcPanel');
     var tasks = p.ordered_tasks || [].concat.apply([], Object.keys(p.task_lists || {}).map(function (k) { return (p.task_lists[k] || []).map(function (t) { t.list = t.list || k; return t; }); }));
-    var h = '<p>Nothing was sent to Zoho. This is what the handoff would create.</p>';
+    var h = '<p>Nothing was sent to Zoho. This is what would be created.</p>';
+    // The Service widget saves a Service Requests record first; show it above the project.
+    var rec = p.service_request_id && window.__SR ? window.__SR[p.service_request_id] : null;
+    if (rec) {
+      h += '<h4>Service Requests record (' + esc(p.service_request_id) + ')</h4><table>';
+      Object.keys(rec).forEach(function (k) { if (k === 'id') return; var v = rec[k];
+        h += '<tr><th>' + esc(k) + '</th><td>' + esc(v && typeof v === 'object' ? (Array.isArray(v) ? v.join(', ') : (v.id || JSON.stringify(v))) : v) + '</td></tr>'; });
+      h += '</table><h4>Project: ' + esc(p.project_name || '') + '</h4>';
+    }
     h += '<table><tr><th>Install date</th><td>' + esc(p.install_date_label || 'none') + '</td><th>Schedule</th><td>' + esc(p.schedule_mode === 'install_date' ? 'Back from the install date' : 'Planned days from today') + '</td></tr>';
     h += '<tr><th>Project start</th><td>' + esc(p.project_start) + '</td><th>Project end</th><td>' + esc(p.project_end) + '</td></tr></table>';
     if (p.milestones && p.milestones.length) {

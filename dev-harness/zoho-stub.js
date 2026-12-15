@@ -26,12 +26,20 @@
         return ok({ details: { statusMessage: '{}' } }); } },
       API: {
         // A Contact (the Service widget reads the on-site contact's phone): cfg.contact.
-        getRecord: (o) => ok({ data: [o && o.Entity === 'Contacts' ? (cfg.contact || { id: 'c1', Full_Name: 'Dana Fox', Phone: '403-555-0142' }) : deal] }),
+        getRecord: (o) => ok({ data: [o && o.Entity === 'Contacts' ? (cfg.contact || { id: 'c1', Full_Name: 'Dana Fox', Phone: '403-555-0142' })
+          : o && o.Entity === 'Service_Requests' ? ((window.__SR || {})[o.RecordID] || {}) : deal] }),
         getAllRecords: () => ok({ data: [] }),
         searchRecord: () => ok({ data: [] }),
         // The Deal's Zoho Projects related list: cfg.projects ([{ name }]) for the Service widget.
         getRelatedRecords: (o) => ok({ data: o && o.RelatedList === 'Zoho_Projects' ? (cfg.projects || []) : [] }),
-        insertRecord: (o) => { log.push(['insert', o]); return ok({ data: [{ code: 'SUCCESS', details: { id: 'n1' } }] }); },
+        // Service Requests records (the Service widget): kept in window.__SR by id; cfg.srFail makes the insert fail.
+        insertRecord: (o) => { log.push(['insert', o]);
+          if (o && o.Entity === 'Service_Requests') {
+            if (cfg.srFail) return ok({ data: [{ code: 'INVALID_DATA', message: 'invalid data', details: { api_name: 'Billing' } }] });
+            const sr = (window.__SR = window.__SR || {}); const id = '4797857000099' + String(Object.keys(sr).length + 1).padStart(5, '0');
+            sr[id] = Object.assign({ id: id }, o.APIData); window.__LAST_RECORD = sr[id];
+            return ok({ data: [{ code: 'SUCCESS', details: { id: id } }] }); }
+          return ok({ data: [{ code: 'SUCCESS', details: { id: 'n1' } }] }); },
         updateRecord: (o) => { log.push(['update', o]); return ok({ data: [{ code: 'SUCCESS' }] }); },
         deleteRecord: () => ok({ data: [{ code: 'SUCCESS' }] }),
         getAllUsers: () => ok({ users: users.map(u => ({ id: u.id, full_name: u.name, email: u.email })) }),
@@ -41,9 +49,13 @@
       FUNCTIONS: { execute: (name, req) => {
         log.push(['execute', name, req]);
         if (name === 'create_handoff_tasks') { window.__LAST_PAYLOAD = JSON.parse(JSON.parse(req.arguments).payload);
+          // What the function does with a service request id: the record gets the project id and link.
+          const srid = window.__LAST_PAYLOAD.service_request_id;
+          if (srid && window.__SR && window.__SR[srid]) Object.assign(window.__SR[srid], { Project_ID: '1768463000099990001',
+            Project_Link: 'https://projects.zoho.com/portal/ironwoodstairs#zp/projects/1768463000099990001/tasks/custom-view/1768463000003199003/gantt?group_by=none' });
           return ok({ code: 'success', details: { output: 'Success: stub created 0 tasks' } }); }
         return ok({ code: 'success', details: { output: '' } }); } },
-      UI: { Resize: () => ok(), Popup: { close: () => ok(), closeReload: () => ok() } }
+      UI: { Resize: () => ok(), Popup: { close: () => ok(), closeReload: () => ok() }, Record: { open: (o) => { log.push(['open', o]); return ok(true); } } }
     }
   };
 })();

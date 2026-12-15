@@ -140,6 +140,7 @@
             background: var(--c-panel); border-top: 1px solid var(--c-line); }
         .ftr-msg { min-width: 0; font-size: 12px; color: var(--c-text-2); }
         .ftr-msg.ok { color: var(--c-ok); } .ftr-msg.bad { color: var(--c-bad); }
+        .ftr-link { margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--c-accent-text); cursor: pointer; text-decoration: underline; }
         .btn-primary { flex: none; height: 36px; padding: 0 18px; border-radius: 8px; display: inline-flex; align-items: center; gap: 8px;
             font-size: 13px; font-weight: 600; color: #fff; background: var(--c-accent); border: 0; cursor: pointer; white-space: nowrap; }
         .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
@@ -374,7 +375,7 @@
                 ['scheduling', /^(Schedule |Confirm Schedule Install)/i],
                 // Shop QA, dry fits, reviews of drawings, install photos and QA after an install.
                 ['checks', /^(QA - |Dry Fit|Final QA Check|Package for Pickup|Review)|Photos$/i],
-                ['fixed', /(Site Measure|Drawing|Take Off|Spec Sheet|Approve|Sign Off|Install|Perform Service|Drop Off|Collect Temp|Pickup Complete|QC Frame|Standoffs, Template)/i]
+                ['fixed', /(Site Measure|Drawing|Take Off|Spec Sheet|Approve|Sign Off|Install|Drop Off|Collect Temp|Pickup Complete|QC Frame|Standoffs, Template)/i]
             ]
         };
 
@@ -1019,25 +1020,26 @@
                 const t = String(s || '').replace(/[\r\n\t]+/g, ', ').replace(/["\\]/g, '').replace(/\s+/g, ' ').replace(/(, )+/g, ', ').trim().replace(/^,|,$/g, '').trim();
                 return t.length > n ? t.slice(0, n - 1).trim() + '\u2026' : t;
             },
-            // The tasks, in work order. role: who owns it (SCHEDULE, MATERIALS, SERVICE, INVOICE).
+            // The tasks, in work order. role: who owns it (SCHEDULE, MATERIALS, SERVICE, INVOICE). cat: the
+            // scheduler category, set here (the Handoff scheduler is shared unchanged).
             tasks: (f) => {
                 const out = [];
                 const add = (t) => out.push(Object.assign({ site: false, esa: false, note: '' }, t));
-                add({ name: 'Schedule Service with Customer', unit: 'days', amount: 1, role: 'SCHEDULE' });
+                add({ name: 'Schedule Service with Customer', unit: 'days', amount: 1, role: 'SCHEDULE', cat: 'scheduling' });
                 if (f.materials === 'Yes') {
                     const list = ServicePlan.oneLine(f.materialList, 90);
-                    add({ name: 'Order Materials', unit: 'days', amount: 2, role: 'MATERIALS', note: list ? ' (' + list + ')' : '' });
+                    add({ name: 'Order Materials', unit: 'days', amount: 2, role: 'MATERIALS', cat: 'ordering', note: list ? ' (' + list + ')' : '' });
                     if (f.materialFrom === 'Wood shop' || f.materialFrom === 'Metal shop') {
-                        add({ name: 'Manufacture Materials', unit: 'days', amount: 1, role: 'MATERIALS', note: ' (' + f.materialFrom + ')' });
+                        add({ name: 'Manufacture Materials', unit: 'days', amount: 1, role: 'MATERIALS', cat: 'production', note: ' (' + f.materialFrom + ')' });
                     }
                 }
                 const hours = Math.max(0.25, Math.round((parseFloat(f.hours) || 1) * 4) / 4);
                 const crew = Math.max(1, parseInt(f.crew, 10) || 1);
-                add({ name: 'Perform Service Work', unit: 'hrs', amount: hours, role: 'SERVICE', site: true, esa: true,
+                add({ name: 'Perform Service Work', unit: 'hrs', amount: hours, role: 'SERVICE', cat: 'fixed', site: true, esa: true,
                       note: ' (crew of ' + crew + ')' });
-                add({ name: 'Service Photos', unit: 'hrs', amount: 1, role: 'SERVICE', site: true });
-                add({ name: 'Follow Up with Customer', unit: 'days', amount: 1, role: 'SCHEDULE' });
-                if (f.billing === 'Charge') add({ name: 'Send Final Invoice', unit: 'hrs', amount: 2, role: 'INVOICE' });
+                add({ name: 'Service Photos', unit: 'hrs', amount: 1, role: 'SERVICE', cat: 'checks', site: true });
+                add({ name: 'Follow Up with Customer', unit: 'days', amount: 1, role: 'SCHEDULE', cat: 'closeout' });
+                if (f.billing === 'Charge') add({ name: 'Send Final Invoice', unit: 'hrs', amount: 2, role: 'INVOICE', cat: 'closeout' });
                 return out;
             },
             // The name Zoho gets: the trade, then the task, then its note.
@@ -1066,6 +1068,29 @@
                 sec('Specs & Shop Instructions', [t(f.specs)]);
                 return sections.join('\n\n');
             },
+            // The Service_Requests record (CRM module "Service Requests"): every answer, empty ones left
+            // out. ctx: { name, dealId, contactId, accountId, ownerId, reportedIso, origInstallIso, dateIso }.
+            record: (f, ctx) => {
+                const r = {};
+                const put = (k, v) => { if (v !== undefined && v !== null && String(v).trim() !== '' && !(Array.isArray(v) && !v.length)) r[k] = typeof v === 'string' ? v.trim() : v; };
+                put('Name', ctx.name);
+                if (ctx.dealId) r.Deal = { id: String(ctx.dealId) };
+                if (ctx.contactId) r.Contact = { id: String(ctx.contactId) };
+                if (ctx.accountId) r.Account = { id: String(ctx.accountId) };
+                if (ctx.ownerId) r.Owner = { id: String(ctx.ownerId) };
+                r.Status = 'Requested';
+                put('Billing', f.billing); put('Service_Type', f.type); put('Reported_By', f.reportedBy);
+                put('Date_Reported', ctx.reportedIso); put('Urgency', f.urgency);
+                put('On_site_Contact', f.contactName); put('Site_Phone', f.contactPhone); put('Site_Address', f.site); put('Site_Access', f.access);
+                put('Area', f.area); put('Location', f.location); put('Product', (f.product || []).slice());
+                put('Original_Install_Date', ctx.origInstallIso); put('What_Needs_Doing', f.work); put('Likely_Cause', f.cause);
+                put('Materials_Needed', f.materials === 'Yes' ? 'Yes' : 'No');
+                if (f.materials === 'Yes') { put('Materials', f.materialList); put('Material_From', f.materialFrom); }
+                if (parseInt(f.crew, 10) >= 1) r.Crew_Size = parseInt(f.crew, 10);
+                if (parseFloat(f.hours) > 0) r.Estimated_Hours = parseFloat(f.hours);
+                put('Shop_Instructions', f.specs); put('Preferred_Date', ctx.dateIso);
+                return r;
+            },
             // The short meta line of the "Service request" Status post.
             requestMeta: (f) => [f.reportedBy ? 'Reported by ' + f.reportedBy : '', f.reportedLabel || '', f.urgency === 'Urgent' ? 'Urgent' : '']
                 .filter(Boolean).join(', '),
@@ -1089,7 +1114,7 @@
     const $ = (id) => document.getElementById(id);
     const S = HandoffScheduler;
     const HOURS_PER_DAY = SCHEDULE_CONFIG.plannedHoursPerDay;
-    let dealId = '', dealName = '';
+    let dealId = '', dealName = '', dealContactId = '', dealAccountId = '', dealOwnerId = '';
     let users = [];
     let existingProjects = null;          // names of the projects on this Deal; null until read
     let tagColors = {};                   // portal tag colours by lower-case name
@@ -1230,7 +1255,7 @@
         const f = readForm();
         const rows = ServicePlan.tasks(f);
         const lane = rows.map(r => ({ hours: r.unit === 'hrs' ? r.amount : r.amount * HOURS_PER_DAY, days: r.unit === 'hrs' ? 0 : r.amount,
-                                      cat: S.categoryOf(r.name) }));
+                                      cat: r.cat || S.categoryOf(r.name) }));
         let W = S.scheduleWindows({ lanes: [{ tasks: lane, startDate: '', endDate: f.date || '' }], nowMs: nowMs || Date.now() });
         let res = W.lanes[0], fit = '';
         if (f.date) {
@@ -1323,42 +1348,82 @@
     };
     window.buildServicePayload = buildPayload;
 
-    // A retry after a failed or partial create keeps the same name, so the function reuses that
-    // project instead of starting a SERVICE 2. Cleared once a create succeeds.
+    // A retry after a failed or partial create keeps the same name and the same Service Request
+    // record, so the function reuses that project and no second record is made. Cleared on success.
     const pendingKey = () => 'ironwood_service_pending_' + dealId;
-    const pendingName = () => { try { const p = JSON.parse(localStorage.getItem(pendingKey()) || 'null'); return p && Date.now() - p.at < 7 * 864e5 ? p.name : ''; } catch (e) { return ''; } };
+    const pending = () => { try { const p = JSON.parse(localStorage.getItem(pendingKey()) || 'null'); return p && Date.now() - p.at < 7 * 864e5 ? p : null; } catch (e) { return null; } };
+    const savePending = (p) => { try { localStorage.setItem(pendingKey(), JSON.stringify(Object.assign({ at: Date.now() }, p))); } catch (e) {} };
+    const insertRequest = async (rec) => {
+        const r = await ZOHO.CRM.API.insertRecord({ Entity: 'Service_Requests', APIData: rec, Trigger: ['workflow'] });
+        const row = r && r.data && r.data[0];
+        if (row && String(row.code).toUpperCase() === 'SUCCESS' && row.details && row.details.id) return String(row.details.id);
+        throw new Error(row ? (row.message || row.code) + (row.details && row.details.api_name ? ' (' + row.details.api_name + ')' : '') : 'No answer from CRM.');
+    };
+    const showDone = async (name, recId) => {
+        const msg = $('ftrMsg');
+        let link = '';
+        try {
+            const r = await ZOHO.CRM.API.getRecord({ Entity: 'Service_Requests', RecordID: recId });
+            link = (r && r.data && r.data[0] && r.data[0].Project_Link) || '';
+        } catch (e) { console.warn('[service] read back', e); }
+        msg.className = 'ftr-msg ok';
+        msg.innerHTML = 'Created ' + esc(name) + '. <button type="button" class="ftr-link" id="openRequest">Open the service request</button>'
+            + (link && /^https:\/\//.test(link) ? ' <a class="ftr-link" href="' + esc(link) + '" target="_blank" rel="noopener">Open the project</a>' : '');
+        const ob = $('openRequest');
+        if (ob) ob.addEventListener('click', () => { try { ZOHO.CRM.UI.Record.open({ Entity: 'Service_Requests', RecordID: recId }); } catch (e) { console.warn(e); } });
+    };
 
     $('createBtn').addEventListener('click', async () => {
         if ($('createBtn').disabled || busy) return;
         const payload = buildPayload();
-        const retry = pendingName();
-        if (retry) payload.project_name = retry;
+        const p0 = pending();
+        if (p0 && p0.name) payload.project_name = p0.name;
         busy = true;
         const btn = $('createBtn'), msg = $('ftrMsg');
         btn.disabled = true;
         btn.innerHTML = '<span class="spin" aria-hidden="true"></span>Creating';
-        msg.className = 'ftr-msg'; msg.textContent = 'Creating ' + payload.project_name + ' in Zoho Projects';
-        msg.dataset.result = '1';
-        try { localStorage.setItem(pendingKey(), JSON.stringify({ name: payload.project_name, at: Date.now() })); } catch (e) {}
-        let ok = false, text = '';
-        try {
-            const res = await ZOHO.CRM.FUNCTIONS.execute('create_handoff_tasks', { arguments: JSON.stringify({ dealId: dealId, payload: JSON.stringify(payload) }) });
-            const out = res && res.details && typeof res.details.output === 'string' ? res.details.output : '';
-            if (res && res.code && String(res.code).toUpperCase() !== 'SUCCESS') text = res.message || 'The Zoho function returned an error.';
-            else if (/^Error/.test(out)) text = out;
-            else if (/^Warning/.test(out)) text = out + ' Create again to fill in what is missing.';
-            else { ok = true; text = 'Created ' + payload.project_name + '.'; }
-        } catch (e) { text = 'Could not reach Zoho: ' + (e && e.message ? e.message : String(e)); }
+        msg.className = 'ftr-msg'; msg.dataset.result = '1';
+        let ok = false, text = '', recId = p0 && p0.name === payload.project_name ? (p0.recordId || '') : '';
+        // 1. The Service Request record. No record, no project.
+        if (!recId) {
+            msg.textContent = 'Saving the service request';
+            const f = readForm();
+            try {
+                recId = await insertRequest(ServicePlan.record(f, { name: payload.project_name, dealId: dealId, contactId: dealContactId,
+                    accountId: dealAccountId, ownerId: dealOwnerId, reportedIso: dates.reported.get(), origInstallIso: dates.origInstall.get(),
+                    dateIso: dates.svcDate.get() }));
+                savePending({ name: payload.project_name, recordId: recId });
+            } catch (e) {
+                text = 'The service request was not saved: ' + String(e && e.message ? e.message : e).replace(/[.\s]*$/, '') + '. No project was created.';
+            }
+        }
+        // 2. The project, linked back to the record.
+        if (recId) {
+            payload.service_request_id = recId;
+            msg.textContent = 'Creating ' + payload.project_name + ' in Zoho Projects';
+            try {
+                const res = await ZOHO.CRM.FUNCTIONS.execute('create_handoff_tasks', { arguments: JSON.stringify({ dealId: dealId, payload: JSON.stringify(payload) }) });
+                const out = res && res.details && typeof res.details.output === 'string' ? res.details.output : '';
+                if (res && res.code && String(res.code).toUpperCase() !== 'SUCCESS') text = res.message || 'The Zoho function returned an error.';
+                else if (/^Error/.test(out)) text = out;
+                else if (/^Warning/.test(out)) text = out + ' Create again to fill in what is missing.';
+                else ok = true;
+            } catch (e) { text = 'Could not reach Zoho: ' + (e && e.message ? e.message : String(e)); }
+            if (!ok) text += ' The service request is saved; Create again finishes the project.';
+        }
         busy = false;
         btn.innerHTML = ok ? 'Created' : 'Create Service Project';
-        msg.className = 'ftr-msg ' + (ok ? 'ok' : 'bad');
-        msg.textContent = text;
         if (ok) {
             try { localStorage.removeItem(pendingKey()); } catch (e) {}
             (existingProjects = existingProjects || []).push(payload.project_name);
             btn.disabled = true;
-            setTimeout(() => { btn.innerHTML = 'Create Service Project'; refresh(); }, 2500);
-        } else btn.disabled = false;
+            await showDone(payload.project_name, recId);
+            setTimeout(() => { btn.innerHTML = 'Create Service Project'; if (!busy) gate(); }, 2500);
+        } else {
+            msg.className = 'ftr-msg bad';
+            msg.textContent = text;
+            btn.disabled = false;
+        }
     });
 
     // ---- Zoho: the deal, its contact, its projects, the roster, the tag colours ----
@@ -1411,6 +1476,9 @@
                 const dr = d && d.data && d.data[0];
                 if (dr) {
                     dealName = dr.Deal_Name || '';
+                    dealContactId = (dr.Contact_Name || {}).id || '';
+                    dealAccountId = (dr.Account_Name || {}).id || '';
+                    dealOwnerId = (dr.Owner || {}).id || '';
                     const a = addressFromDeal(dr);
                     // The resolver falls back to the whole deal name; that is not an address.
                     if (!$('siteAddress').value && a && a !== String(dr.Deal_Name || '').trim()) $('siteAddress').value = a;

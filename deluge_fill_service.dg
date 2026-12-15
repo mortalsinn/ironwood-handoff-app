@@ -1,0 +1,140 @@
+// fill_service_from_deal (Dec 2026): fills a "Service Requests" record from its Deal, so a record
+// made from the Deal's "New Service Request" button is ready to use. Run by a workflow rule:
+//   Module: Service Requests. When: On a record action, Create. Action: Function.
+//   Function: fill_service_from_deal, argument recordId = Service Requests > Service Request Id.
+// Never overwrites a value already on the record. The Owner becomes the Deal owner only while the
+// record still has its default owner (the person who created it).
+// Connections: none (zoho.crm tasks run as the function's own CRM access).
+void automation.fill_service_from_deal(String recordId)
+{
+	rec = zoho.crm.getRecordById("Service_Requests",recordId.toLong());
+	if(rec == null || rec.get("id") == null)
+	{
+		info "SERVICE FILL: record " + recordId + " not found";
+		return;
+	}
+	dealRef = rec.get("Deal");
+	if(dealRef == null || dealRef.get("id") == null)
+	{
+		info "SERVICE FILL: no Deal on " + recordId;
+		return;
+	}
+	deal = zoho.crm.getRecordById("Deals",dealRef.get("id").toLong());
+	if(deal == null || deal.get("id") == null)
+	{
+		info "SERVICE FILL: Deal not found for " + recordId;
+		return;
+	}
+	upd = Map();
+	dealName = ifnull(deal.get("Deal_Name"),"").trim();
+	// ---- Contact and Account, from the Deal ----
+	contactRef = deal.get("Contact_Name");
+	if(rec.get("Contact") == null && contactRef != null && contactRef.get("id") != null)
+	{
+		upd.put("Contact",{"id":contactRef.get("id")});
+	}
+	accountRef = deal.get("Account_Name");
+	if(rec.get("Account") == null && accountRef != null && accountRef.get("id") != null)
+	{
+		upd.put("Account",{"id":accountRef.get("id")});
+	}
+	// ---- On-site contact and phone, from the Deal's contact ----
+	if(contactRef != null && contactRef.get("id") != null)
+	{
+		contact = zoho.crm.getRecordById("Contacts",contactRef.get("id").toLong());
+		if(contact != null && contact.get("id") != null)
+		{
+			cName = ifnull(contact.get("Full_Name"),"").trim();
+			if(cName == "")
+			{
+				cName = (ifnull(contact.get("First_Name"),"") + " " + ifnull(contact.get("Last_Name"),"")).trim();
+			}
+			if(ifnull(rec.get("On_site_Contact"),"").trim() == "" && cName != "")
+			{
+				upd.put("On_site_Contact",cName);
+			}
+			cPhone = ifnull(contact.get("Mobile"),"").trim();
+			if(cPhone == "")
+			{
+				cPhone = ifnull(contact.get("Phone"),"").trim();
+			}
+			if(ifnull(rec.get("Site_Phone"),"").trim() == "" && cPhone != "")
+			{
+				upd.put("Site_Phone",cPhone);
+			}
+		}
+	}
+	// ---- Site address: the widget's rules. A Deal address field first, then the address part of
+	// the Deal name ("Customer - RAIL - 12 Elm St SW"); left blank when the name holds none. ----
+	if(ifnull(rec.get("Site_Address"),"").trim() == "")
+	{
+		addr = "";
+		for each  fld in {"Site_Address","Job_Address","Address"}
+		{
+			if(addr == "" && deal.get(fld) != null)
+			{
+				addr = deal.get(fld).toString().trim();
+			}
+		}
+		if(addr == "" && dealName != "")
+		{
+			streetish = "(?i)^\\s*\\d+[a-z]?\\s+.*?(\\b(st|street|ave|avenue|rd|road|dr|drive|way|wy|cres|crescent|cl|close|blvd|boulevard|pl|place|gate|green|grove|link|landing|bay|court|ct|terrace|tc|heights|hts|manor|park|pt|point|ridge|rise|row|square|sq|trail|tr|view|villas|common|circle|cir)\\b|\\b(NW|NE|SW|SE)\\b).*$";
+			numbered = "(?i)^\\s*\\d+[a-z]?\\s+\\S.*$";
+			segments = dealName.replaceAll("\\|","-").toList("-");
+			// A street-like segment first, then one that starts with a number and a word.
+			for each  seg in segments
+			{
+				t = seg.trim();
+				if(addr == "" && t != "" && t.replaceAll(streetish,"") == "")
+				{
+					addr = t;
+				}
+			}
+			for each  seg in segments
+			{
+				t = seg.trim();
+				if(addr == "" && t != "" && t.replaceAll(numbered,"") == "")
+				{
+					addr = t;
+				}
+			}
+		}
+		if(addr != "")
+		{
+			upd.put("Site_Address",addr);
+		}
+	}
+	// ---- Owner, name, status and date ----
+	dealOwner = deal.get("Owner");
+	recOwner = rec.get("Owner");
+	createdBy = rec.get("Created_By");
+	if(dealOwner != null && dealOwner.get("id") != null)
+	{
+		defaultOwner = recOwner == null || (createdBy != null && recOwner.get("id") == createdBy.get("id"));
+		if(defaultOwner && (recOwner == null || recOwner.get("id") != dealOwner.get("id")))
+		{
+			upd.put("Owner",{"id":dealOwner.get("id")});
+		}
+	}
+	if(ifnull(rec.get("Name"),"").trim() == "" && dealName != "")
+	{
+		upd.put("Name","SERVICE - " + dealName);
+	}
+	if(ifnull(rec.get("Status"),"").trim() == "" || rec.get("Status") == "-None-")
+	{
+		upd.put("Status","Requested");
+	}
+	if(rec.get("Date_Reported") == null || rec.get("Date_Reported").toString().trim() == "")
+	{
+		upd.put("Date_Reported",zoho.currentdate.toString("yyyy-MM-dd"));
+	}
+	if(upd.size() > 0)
+	{
+		resp = zoho.crm.updateRecord("Service_Requests",recordId.toLong(),upd);
+		info "SERVICE FILL " + recordId + ": " + upd.keys() + " -> " + resp;
+	}
+	else
+	{
+		info "SERVICE FILL " + recordId + ": nothing to fill";
+	}
+}

@@ -52,12 +52,16 @@ test('service tasks: wood shop, metal shop and supplier materials', () => {
     assert.ok(P.taskName(long).length < 130);
 });
 
-test('every service task has its scheduler category', () => {
+test('every service task carries its scheduler category; the shared scheduler is unchanged', () => {
     const cats = {};
-    P.tasks(Object.assign({}, base, { materials: 'Yes', materialList: 'x', materialFrom: 'Wood shop' })).forEach(t => { cats[t.name] = S.categoryOf(P.taskName(t)); });
-    assert.deepEqual(cats, {
+    P.tasks(Object.assign({}, base, { materials: 'Yes', materialList: 'x', materialFrom: 'Wood shop', billing: 'Charge' })).forEach(t => { cats[t.name] = t.cat; });
+    assert.deepEqual(plain(cats), {
         'Schedule Service with Customer': 'scheduling', 'Order Materials': 'ordering', 'Manufacture Materials': 'production',
         'Perform Service Work': 'fixed', 'Service Photos': 'checks', 'Follow Up with Customer': 'closeout', 'Send Final Invoice': 'closeout' });
+    // Where the scheduler's own rules name a category, they agree (Perform Service Work is set here only).
+    Object.keys(cats).forEach(n => { const c = S.categoryOf('[Service] ' + n); if (c !== 'other') assert.equal(c, cats[n], n); });
+    assert.ok(Object.keys(cats).every(n => S.config.categories[cats[n]]), 'known categories');
+    assert.ok(/cat: r\.cat \|\| S\.categoryOf\(r\.name\)/.test(svc));
 });
 
 test('service project name: SERVICE, then SERVICE 2 and up, within 150 characters', () => {
@@ -108,4 +112,43 @@ test('the function posts the widget Status posts first; a handoff sends none', (
     assert.ok(/extraPosts = payloadData\.get\("status_posts"\);/.test(dg));
     assert.ok(dg.indexOf('extraPosts = ') < dg.indexOf('posts.add({"title":"Deal description"'));
     assert.ok(dg.indexOf('posts = List();') < dg.indexOf('extraPosts = '));
+});
+
+test('the Service Requests record: every answer, the Deal links, empty ones left out', () => {
+    const f = Object.assign({}, base, { reportedBy: 'Builder', urgency: 'Urgent', contactName: 'Dana Fox', contactPhone: '403-555-0142', site: '12 Elm St SW',
+        access: 'Lockbox', area: 'Main stair', location: 'Upper landing', product: ['Wood railing', 'Stairs'], work: 'Fix it', cause: 'Workmanship',
+        materials: 'Yes', materialList: 'Oak baluster', materialFrom: 'Wood shop', crew: '2', hours: '3.5', specs: 'Match stain' });
+    const r = plain(P.record(f, { name: 'SERVICE - X', dealId: '11', contactId: '22', accountId: '33', ownerId: '44', reportedIso: '2026-12-15', origInstallIso: '2026-06-25', dateIso: '2026-12-23' }));
+    assert.deepEqual(r, { Name: 'SERVICE - X', Deal: { id: '11' }, Contact: { id: '22' }, Account: { id: '33' }, Owner: { id: '44' }, Status: 'Requested',
+        Billing: 'Charge', Service_Type: 'Repair', Reported_By: 'Builder', Date_Reported: '2026-12-15', Urgency: 'Urgent', On_site_Contact: 'Dana Fox',
+        Site_Phone: '403-555-0142', Site_Address: '12 Elm St SW', Site_Access: 'Lockbox', Area: 'Main stair', Location: 'Upper landing',
+        Product: ['Wood railing', 'Stairs'], Original_Install_Date: '2026-06-25', What_Needs_Doing: 'Fix it', Likely_Cause: 'Workmanship',
+        Materials_Needed: 'Yes', Materials: 'Oak baluster', Material_From: 'Wood shop', Crew_Size: 2, Estimated_Hours: 3.5, Shop_Instructions: 'Match stain',
+        Preferred_Date: '2026-12-23' });
+    const bare = plain(P.record(Object.assign({}, base, { materials: 'No' }), { name: 'SERVICE - X', dealId: '11' }));
+    assert.deepEqual(Object.keys(bare), ['Name', 'Deal', 'Status', 'Billing', 'Service_Type', 'What_Needs_Doing', 'Materials_Needed', 'Crew_Size', 'Estimated_Hours']);
+    // Every field name is one of the module's.
+    const FIELDS = ['Name', 'Deal', 'Contact', 'Account', 'Owner', 'Status', 'Billing', 'Service_Type', 'Reported_By', 'Date_Reported', 'Urgency', 'On_site_Contact',
+        'Site_Phone', 'Site_Address', 'Site_Access', 'Area', 'Location', 'Product', 'Original_Install_Date', 'What_Needs_Doing', 'Likely_Cause', 'Materials_Needed',
+        'Materials', 'Material_From', 'Crew_Size', 'Estimated_Hours', 'Shop_Instructions', 'Preferred_Date', 'Project_ID', 'Project_Link'];
+    Object.keys(r).forEach(k => assert.ok(FIELDS.indexOf(k) !== -1, k));
+    // The widget saves the record before the project and never creates a project without it.
+    assert.ok(svc.indexOf("insertRequest(ServicePlan.record(") < svc.indexOf("payload.service_request_id = recId;"));
+    assert.ok(/No project was created\./.test(svc));
+});
+
+test('the function links the Service Requests record; fill_service_from_deal fills only empty fields', () => {
+    assert.ok(/srId = ifnull\(payloadData\.get\("service_request_id"\),""\)/.test(dg));
+    assert.ok(/zoho\.crm\.updateRecord\("Service_Requests",srId\.toLong\(\),srMap\)/.test(dg));
+    assert.ok(/srMap\.put\("Project_Link","https:\/\/projects\.zoho\.com\/portal\/" \+ portalId \+ "#zp\/projects\/" \+ newProjectId \+ "\/tasks\/custom-view\/1768463000003199003\/gantt\?group_by=none"\)/.test(dg));
+    const fill = fs.readFileSync(path.join(root, 'deluge_fill_service.dg'), 'utf8');
+    assert.ok(/void automation\.fill_service_from_deal\(String recordId\)/.test(fill));
+    ['Contact', 'Account', 'On_site_Contact', 'Site_Phone', 'Site_Address', 'Owner', 'Name', 'Status', 'Date_Reported'].forEach(k => assert.ok(fill.indexOf('upd.put("' + k + '"') !== -1, k));
+    // Each text field is filled only when empty.
+    ['On_site_Contact', 'Site_Phone', 'Site_Address', 'Name'].forEach(k => assert.ok(fill.indexOf('ifnull(rec.get("' + k + '"),"").trim() == ""') !== -1, k));
+    assert.ok(/rec\.get\("Contact"\) == null/.test(fill) && /rec\.get\("Account"\) == null/.test(fill));
+    const code = fill.split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
+    assert.equal(/\bcontinue;|\bbreak;/.test(code), false);
+    let depth = 0; for (const c of code.replace(/"(\\.|[^"\\])*"/g, '""')) { if (c === '{') depth++; if (c === '}') depth--; assert.ok(depth >= 0); }
+    assert.equal(depth, 0);
 });
