@@ -85,7 +85,7 @@ const PANEL_JS = `
 `;
 
 function pickerPage() {
-    const items = DEALS.map(d => `<li><a href="/deal/${d.id}">${esc(d.title)}</a> &middot; <a href="/deal/${d.id}/service">Service</a><div class="n">${esc(d.deal.Deal_Name)}</div><div class="n">${esc(d.note)}</div></li>`).join('');
+    const items = DEALS.map(d => `<li><a href="/deal/${d.id}/crm">${esc(d.title)}</a><div class="n">${esc(d.deal.Deal_Name)}</div><div class="n">${esc(d.note)}</div></li>`).join('');
     return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Handoff Test Copy</title><style>
 body { margin: 0; background: #0f172a; color: #e2e8f0; font: 15px/1.5 system-ui, sans-serif; }
@@ -95,8 +95,48 @@ h1 { font-size: 22px; margin: 0 0 4px; } p { color: #94a3b8; }
 ul { list-style: none; padding: 0; } li { background: #111c33; border: 1px solid #334155; border-radius: 12px; padding: 14px 16px; margin: 10px 0; }
 a { color: #7dd3fc; font-weight: 600; font-size: 16px; text-decoration: none; } a:hover { text-decoration: underline; } .n { color: #94a3b8; font-size: 13px; }
 </style></head><body><main><span class="b">Test copy: sample data, nothing is sent to Zoho</span>
-<h1>Ironwood Handoff, test copy</h1><p>Pick a sample deal. The form is the current development version. Generate shows what would be sent to Zoho; nothing is sent.
+<h1>Ironwood Handoff, test copy</h1><p>Pick a sample deal. It opens a Deal page like CRM, with the Handoff to Production menu. The forms are the current development version. Generate shows what would be sent to Zoho; nothing is sent.
 Each browser keeps its own draft per deal; Reset in the form starts over.</p><ul>${items}</ul></main></body></html>`;
+}
+
+// A CRM-like Deal page for the test copy: the "Handoff to Production" menu opens the widgets in a
+// pop-up the size Zoho uses, so the buttons can be tried the way people meet them in CRM.
+function crmPage(d) {
+    const name = esc(d.deal.Deal_Name);
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${name}</title><style>
+body { margin: 0; background: #f4f5f7; color: #1f2937; font: 14px/1.5 system-ui, sans-serif; }
+.tb { background: #b45309; color: #fff; font-weight: 600; font-size: 12px; padding: 6px 16px; }
+header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 16px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+header a.back { color: #6b7280; text-decoration: none; font-size: 20px; } h1 { font-size: 20px; margin: 0; flex: 1; min-width: 240px; }
+.btn { border: 1px solid #d1d5db; background: #fff; border-radius: 6px; padding: 7px 14px; font: inherit; cursor: pointer; }
+.btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+.split { position: relative; display: inline-flex; } .split .btn:first-child { border-radius: 6px 0 0 6px; } .split .btn:last-child { border-radius: 0 6px 6px 0; border-left: 0; padding: 7px 10px; }
+.menu { position: absolute; right: 0; top: 40px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); min-width: 230px; padding: 6px; display: none; z-index: 5; }
+.menu.open { display: block; } .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 9px 12px; border-radius: 6px; font: inherit; cursor: pointer; }
+.menu button:hover { background: #f3f4f6; } .menu .muted { color: #9ca3af; cursor: default; } .menu hr { border: 0; border-top: 1px solid #f1f2f4; margin: 4px 0; }
+main { padding: 24px; } .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; max-width: 760px; }
+.row { display: flex; gap: 24px; padding: 6px 0; } .row b { width: 140px; color: #6b7280; font-weight: 500; }
+.ov { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: none; align-items: center; justify-content: center; z-index: 10; }
+.ov.open { display: flex; } .win { background: #fff; border-radius: 10px; overflow: hidden; width: min(1000px, 96vw); height: min(650px, 92vh); display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.win.full { width: 98vw; height: 96vh; } .wh { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #e5e7eb; font-weight: 600; }
+.wh span { flex: 1; } .win iframe { border: 0; flex: 1; width: 100%; }
+</style></head><body><div class="tb">Test copy: a mock CRM Deal page. Nothing is sent to Zoho.</div>
+<header><a class="back" href="/">&larr;</a><h1>${name}</h1>
+<button class="btn primary" type="button">Send Email</button><button class="btn" type="button">Edit</button>
+<div class="split"><button class="btn" type="button" data-open="/deal/${d.id}">Handoff to Production</button><button class="btn" type="button" id="mt" aria-label="More">&#9662;</button>
+<div class="menu" id="menu"><button type="button" data-open="/deal/${d.id}">Handoff to Production</button><button type="button" class="muted" title="Not in the test copy">Rename Attachments</button>
+<hr><button type="button" data-open="/deal/${d.id}/service">Create Service Project</button></div></div></header>
+<main><div class="card"><div class="row"><b>Deal Owner</b>Sam Sales</div><div class="row"><b>Stage</b>Closed Won</div><div class="row"><b>Note</b>${esc(d.note)}</div></div></main>
+<div class="ov" id="ov"><div class="win" id="win"><div class="wh"><span id="wt"></span><button class="btn" type="button" id="wf">Full screen</button><button class="btn" type="button" id="wc">Close</button></div><iframe id="wf_frame" title="Widget"></iframe></div></div>
+<script>
+const menu = document.getElementById('menu'), ov = document.getElementById('ov'), win = document.getElementById('win'), fr = document.getElementById('wf_frame');
+document.getElementById('mt').onclick = (e) => { e.stopPropagation(); menu.classList.toggle('open'); };
+document.addEventListener('click', () => menu.classList.remove('open'));
+document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { menu.classList.remove('open'); document.getElementById('wt').textContent = b.textContent; fr.src = b.dataset.open; win.classList.remove('full'); ov.classList.add('open'); });
+document.getElementById('wc').onclick = () => { ov.classList.remove('open'); fr.src = 'about:blank'; };
+document.getElementById('wf').onclick = () => win.classList.toggle('full');
+</script></body></html>`;
 }
 
 function widgetPage(d, file) {
@@ -130,6 +170,12 @@ const server = http.createServer((req, res) => {
     try {
         if (url.pathname === '/' || url.pathname === '/index.html') return send(200, 'text/html; charset=utf-8', pickerPage());
         if (url.pathname === '/zoho-stub.js') return send(200, 'application/javascript; charset=utf-8', fs.readFileSync(STUB, 'utf8'));
+        const cr = /^\/deal\/(\d+)\/crm\/?$/.exec(url.pathname);
+        if (cr) {
+            const d = DEALS.find(x => x.id === cr[1]);
+            if (!d) return send(404, 'text/plain; charset=utf-8', 'No such sample deal.');
+            return send(200, 'text/html; charset=utf-8', crmPage(d));
+        }
         // The Service page (service.html) on the same sample deals: /deal/<id>/service
         const sv = /^\/deal\/(\d+)\/service\/?$/.exec(url.pathname);
         if (sv) {

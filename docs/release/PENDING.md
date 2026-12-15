@@ -30,6 +30,7 @@ Checks, automation and tooling. They change nothing customers see.
 | 5 | 2026-11-18 | Test copy | New | A test copy for coworkers on the office network at http://192.168.1.195:5050 (Jeff's desktop): the current dev form with sample deals and people, a banner reading "Test copy: sample data, nothing is sent to Zoho", and Generate showing what would have been sent. Runs as a user service that starts at boot (dev-harness/serve.js, handoff-testcopy.service, README). The local puppeteer harness and scenario scripts are in dev-harness. Needs the firewall opened for port 5050 on 192.168.1.0/24 (sudo, Jeff). | 04b1a6f4 |
 | 6 | 2026-11-20 | Test harness | Improvement | dev-harness jobs.js walks 9 jobs (single, 1, 3 and 4 sub-projects) and checks every due time against working hours, holidays, the quarter hour and the Zoho payload; windows.js and migrate.js cover per sub-project dates and draft migration. | deabc3c6 |
 | 7 | 2026-12-15 | Test copy | Improvement | The office test copy serves the new Service page: each sample deal has a "Service" link (/deal/<id>/service). | |
+| 8 | 2026-12-15 | Test copy | Improvement | The test copy opens each sample deal on a mock CRM Deal page with the "Handoff to Production" menu (Handoff to Production, Rename Attachments, Create Service Project); each opens in a pop-up the size Zoho uses, with a Full screen toggle. | |
 
 ## Released
 
