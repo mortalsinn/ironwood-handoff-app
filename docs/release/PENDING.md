@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 101 | 2026-12-15 | Service form: part and material in one pill (widget) | Improvement | Jeff: the Wood / Metal pop-out needed to be cleaner. A picked part and its material now read as one pill ("✓ Spindles | Wood Metal", the picked material filled), instead of a separate grey box beside the part; Other's Which part box sits inside its pill. | |
 | 100 | 2026-12-15 | Service form: Other part box (widget) | Fix | Jeff: picking Other under What needs service now opens a small "Which part" box right beside it (required while Other is picked); the text goes into the parts line ("Other: newel cap"), Product Details and the printout. | |
 
 ## Workflow (no change to the live product)

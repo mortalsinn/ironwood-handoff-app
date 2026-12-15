@@ -64,8 +64,16 @@
             box-shadow: 0 1px 2px rgba(15,23,42,.16), 0 0 0 1px rgba(15,23,42,.06); }
         .choice:has(:focus-visible) { outline: 2px solid var(--c-accent); outline-offset: 2px; }
         .parts { display: flex; flex-wrap: wrap; gap: 8px 10px; }
-        .part { display: inline-flex; align-items: center; gap: 6px; }
-        .part .mats .choice { height: 24px; padding: 0 10px; font-size: 12.5px; }
+        .part { display: inline-flex; align-items: center; gap: 0; border-radius: 999px; }
+        /* A picked part and its material read as one pill: "✓ Spindles | Wood  Metal". */
+        .part:has(input[name="part"]:checked) { background: var(--c-accent-bg); box-shadow: inset 0 0 0 1px var(--c-accent); }
+        .part:has(input[name="part"]:checked) > .choice { background: transparent; border-color: transparent; color: var(--c-accent-text); font-weight: 600; }
+        .part:has(input[name="part"]:checked) > .choice::before { border-color: var(--c-accent-text); }
+        .part .mats, .choices[role="radiogroup"].mats { background: transparent; padding: 0 4px 0 6px; gap: 2px; border-radius: 0; border-left: 1px solid rgba(31,111,235,.3); }
+        .part .mats .choice, .choices[role="radiogroup"].mats .choice { height: 24px; padding: 0 10px; font-size: 12.5px; border-radius: 999px; color: var(--c-accent-text); }
+        .choices[role="radiogroup"].mats .choice:hover { background: rgba(31,111,235,.1); }
+        .choices[role="radiogroup"].mats .choice:has(:checked) { background: var(--c-accent); color: #fff; box-shadow: none; }
+        .part .part-other { margin: 0 3px 0 4px; }
         .part .part-other { width: 240px; max-width: 100%; height: 30px; }
         .part:has(.part-other:not(.hidden)) { flex: 1 1 320px; }
         .part:has(.part-other:not(.hidden)) .part-other { flex: 1 1 auto; }
