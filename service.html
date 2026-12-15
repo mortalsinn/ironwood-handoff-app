@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ironwood Service Project v1.0</title>
+    <!-- Create Service Project (Jeff's spec 1.3, Dec 2026): a service project on an EXISTING closed-won
+         Deal, its own widget, outside the Handoff form. Opened from the Deal's "Handoff to Production"
+         button menu. Same look, users, scheduler and Zoho function as the Handoff app. -->
+    <script>try { if (localStorage.getItem('ironwood_theme') === 'light') document.documentElement.classList.add('light'); } catch (e) {}</script>
+    <script defer src="https://live.zwidgets.com/js-sdk/1.2/ZohoEmbededAppSDK.min.js"></script>
+    <style>
+        :root {
+            --c-bg: #0e1218; --c-panel: #12171e; --c-surface: #171d26; --c-raised: #1f2631;
+            --c-line: rgba(226,232,240,.08); --c-line-2: rgba(226,232,240,.15);
+            --c-text: #e6ebf1; --c-text-2: #a3adba; --c-text-3: #737f8d;
+            --c-accent: #3b8eea; --c-accent-text: #79b4f5; --c-accent-bg: rgba(59,142,234,.12);
+            --c-ok: #4ac26b; --c-warn: #e0a83a; --c-bad: #f2706a;
+            --c-shadow: 0 12px 32px rgba(0,0,0,.45);
+        }
+        html.light {
+            --c-bg: #f4f5f7; --c-panel: #ffffff; --c-surface: #ffffff; --c-raised: #f0f2f5;
+            --c-line: #e4e7eb; --c-line-2: #cfd5dc;
+            --c-text: #1a1f26; --c-text-2: #535d69; --c-text-3: #7b8591;
+            --c-accent: #1f6feb; --c-accent-text: #0a5bd3; --c-accent-bg: rgba(31,111,235,.07);
+            --c-ok: #1a7f37; --c-warn: #9a6700; --c-bad: #cf222e;
+            --c-shadow: 0 12px 32px rgba(15,23,42,.14);
+        }
+        *, *::before, *::after { box-sizing: border-box; }
+        html, body { margin: 0; height: 100%; background: var(--c-bg); }
+        body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; color: var(--c-text); font-size: 13px; }
+        button, input, select, textarea { font: inherit; color: inherit; }
+        .hidden { display: none !important; }
+        #appContainer { height: 100vh; display: flex; flex-direction: column; }
+
+        /* Header */
+        .app-hdr { flex: 0 0 auto; height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 16px;
+            background: var(--c-panel); border-bottom: 1px solid var(--c-line); }
+        .hdr-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+        .hdr-mark { flex: none; width: 24px; height: 24px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
+            background: var(--c-accent); color: #fff; font-size: 11px; font-weight: 700; }
+        .hdr-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+        .hdr-app { flex: none; font-size: 13px; font-weight: 500; color: var(--c-text-2); }
+        .hdr-job { min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .hdr-btn { height: 32px; padding: 0 10px; border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--c-text-2); background: transparent; border: 0; cursor: pointer; }
+        .hdr-btn:hover { background: var(--c-raised); color: var(--c-text); }
+
+        /* Body: the form, and the plan beside it on a wide window. */
+        .svc-main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+        .svc-pane { min-height: 0; overflow-y: auto; padding: 20px 24px 32px; }
+        .svc-form { max-width: 640px; }
+        .svc-plan { background: var(--c-panel); border-top: 1px solid var(--c-line); }
+        @media (min-width: 900px) {
+            .svc-main { grid-template-columns: minmax(420px, 1fr) minmax(380px, 1fr); }
+            .svc-plan { border-top: 0; border-left: 1px solid var(--c-line); }
+        }
+        @media (max-width: 899px) { .svc-main { overflow-y: auto; } .svc-pane { overflow: visible; } }
+
+        .q { padding: 14px 0; border-bottom: 1px solid var(--c-line); }
+        .q:last-child { border-bottom: 0; }
+        .q-title { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+        .q-req { color: var(--c-text-3); font-weight: 400; font-size: 12px; }
+        .q-sub { margin: 10px 0 6px; font-size: 12px; font-weight: 500; color: var(--c-text-2); }
+        .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+        .choice { position: relative; display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 8px; cursor: pointer;
+            background: var(--c-surface); border: 1px solid var(--c-line-2); font-size: 13px; color: var(--c-text); user-select: none; }
+        .choice:hover { border-color: var(--c-text-3); }
+        .choice input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+        .choice:has(:checked) { border-color: var(--c-accent); background: var(--c-accent-bg); color: var(--c-accent-text); font-weight: 600; }
+        .choice:has(:focus-visible) { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+        textarea, .num, select { width: 100%; padding: 8px 10px; border-radius: 6px; background: var(--c-surface); border: 1px solid var(--c-line-2); outline: none; }
+        textarea { min-height: 64px; resize: vertical; line-height: 1.45; }
+        textarea:focus, .num:focus, select:focus { border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-accent-bg); }
+        .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .row2 > div > label, .owners label { display: block; font-size: 12px; color: var(--c-text-2); margin-bottom: 4px; }
+        .num, .txt { height: 34px; }
+        .txt { width: 100%; padding: 0 10px; border-radius: 6px; background: var(--c-surface); border: 1px solid var(--c-line-2); outline: none; }
+        .txt:focus { border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-accent-bg); }
+        .sec-h { margin: 22px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--c-text-3); }
+        .sec-h:first-child { margin-top: 0; }
+        .row2 > div > .choices { min-height: 34px; }
+        select { height: 34px; padding: 0 8px; }
+        .owners { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+        @media (max-width: 520px) { .row2, .owners { grid-template-columns: 1fr; } }
+
+        /* The (i) behind a title: hints stay off the page until asked for. */
+        .info { position: relative; display: inline-flex; width: 16px; height: 16px; color: var(--c-text-3); cursor: help; }
+        .info svg { width: 16px; height: 16px; }
+        .info .pop { display: none; position: absolute; left: 22px; top: -6px; z-index: 50; width: 260px; padding: 8px 10px; border-radius: 8px;
+            background: var(--c-surface); border: 1px solid var(--c-line-2); box-shadow: var(--c-shadow); font-size: 12px; font-weight: 400; color: var(--c-text-2); line-height: 1.45; }
+        .info:hover .pop, .info:focus .pop { display: block; }
+
+        /* Date picker: the Handoff calendar. */
+        .date-wrap { position: relative; display: flex; align-items: center; gap: 8px; }
+        .pref-btn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 8px; cursor: pointer;
+            background: var(--c-surface); border: 1px solid var(--c-line-2); font-size: 13px; }
+        .pref-btn svg { width: 16px; height: 16px; color: var(--c-text-3); }
+        .pref-btn[aria-expanded="true"] { border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-accent-bg); }
+        .pref-clear { font-size: 12px; color: var(--c-text-3); background: none; border: 0; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+        .pref-clear:hover { color: var(--c-text); background: var(--c-raised); }
+        .pref-cal { position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; width: 296px; padding: 14px; border-radius: 14px;
+            background: var(--c-surface); border: 1px solid var(--c-line-2); box-shadow: var(--c-shadow); }
+        .pref-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+        .pref-cal-title { font-size: 14px; font-weight: 600; }
+        .pref-nav { width: 30px; height: 30px; border-radius: 8px; border: 0; background: none; color: var(--c-text-2); cursor: pointer; font-size: 16px; }
+        .pref-nav:hover:not(:disabled) { background: var(--c-raised); color: var(--c-text); }
+        .pref-nav:disabled { opacity: .3; cursor: default; }
+        .pref-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+        .pref-dow { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--c-text-3); text-align: center; padding: 4px 0 6px; }
+        .pref-day { height: 36px; border-radius: 9px; border: 0; background: none; font-size: 13px; cursor: pointer; font-variant-numeric: tabular-nums; }
+        .pref-day:hover:not(:disabled) { background: var(--c-raised); }
+        .pref-day.weekend { color: var(--c-text-3); }
+        .pref-day.today { box-shadow: inset 0 0 0 1.5px var(--c-accent); }
+        .pref-day.sel { background: var(--c-accent); color: #fff; font-weight: 600; box-shadow: none; }
+        .pref-day:disabled { color: var(--c-line-2); cursor: default; }
+        .pref-day.blank { visibility: hidden; }
+        .pref-cal-foot { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--c-line); }
+        .pref-cal-foot button { padding: 5px 10px; border-radius: 7px; border: 0; background: none; font-weight: 600; color: var(--c-accent-text); cursor: pointer; }
+        .pref-cal-foot button:hover { background: var(--c-raised); }
+
+        /* The plan */
+        .plan-name { margin: 0 0 2px; font-size: 15px; font-weight: 600; word-break: break-word; }
+        .plan-meta { margin: 0 0 14px; font-size: 12px; color: var(--c-text-3); }
+        .plan-fit { margin: 0 0 14px; font-size: 12px; }
+        .plan-fit.ok { color: var(--c-ok); } .plan-fit.warn { color: var(--c-warn); } .plan-fit.bad { color: var(--c-bad); }
+        .plan-card { border: 1px solid var(--c-line); border-radius: 10px; background: var(--c-surface); overflow: hidden; }
+        .plan-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--c-line); font-weight: 600; }
+        .plan-head span { font-size: 12px; font-weight: 400; color: var(--c-text-3); }
+        .plan-task { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 9px 12px; border-bottom: 1px solid var(--c-line); }
+        .plan-task:last-child { border-bottom: 0; }
+        .pt-name { min-width: 0; overflow-wrap: anywhere; }
+        .pt-len { font-size: 12px; color: var(--c-text-2); white-space: nowrap; }
+        .pt-when { grid-column: 1 / -1; font-size: 12px; color: var(--c-text-3); }
+        .plan-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
+        .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--c-line-2); color: var(--c-text-2); }
+        .plan-empty { color: var(--c-text-3); font-size: 13px; }
+
+        /* Footer */
+        .app-ftr { flex: 0 0 auto; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px;
+            background: var(--c-panel); border-top: 1px solid var(--c-line); }
+        .ftr-msg { min-width: 0; font-size: 12px; color: var(--c-text-2); }
+        .ftr-msg.ok { color: var(--c-ok); } .ftr-msg.bad { color: var(--c-bad); }
+        .btn-primary { flex: none; height: 36px; padding: 0 18px; border-radius: 8px; display: inline-flex; align-items: center; gap: 8px;
+            font-size: 13px; font-weight: 600; color: #fff; background: var(--c-accent); border: 0; cursor: pointer; white-space: nowrap; }
+        .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+        .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+        .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; animation: spin .8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+<div id="appContainer">
+    <header class="app-hdr">
+        <div class="hdr-left">
+            <span class="hdr-mark" aria-hidden="true">IS</span>
+            <div class="hdr-title"><span class="hdr-app">Service</span><span id="hdrJob" class="hdr-job"></span></div>
+        </div>
+        <button type="button" id="themeBtn" class="hdr-btn" title="Switch between dark and light">Light</button>
+    </header>
+
+    <main class="svc-main">
+        <form id="svcForm" class="svc-pane" autocomplete="off" onsubmit="return false">
+            <div class="svc-form">
+                <h2 class="sec-h">Request</h2>
+                <div class="q">
+                    <p class="q-title">Reported by <span class="q-req">Required</span></p>
+                    <div class="choices" data-choices="reportedBy" data-values="Customer|Builder|Ironwood staff|Other trade"></div>
+                </div>
+                <div class="q">
+                    <div class="row2">
+                        <div><label>Date reported</label><div class="date-wrap" data-date="reported" data-past="1" data-future="0"></div></div>
+                        <div><label>Urgency</label><div class="choices" data-choices="urgency" data-values="Normal|Urgent" data-default="Normal"></div></div>
+                    </div>
+                </div>
+
+                <h2 class="sec-h">Contact and site</h2>
+                <div class="q">
+                    <div class="row2">
+                        <div><label for="contactName">On-site contact</label><input id="contactName" class="txt" type="text" maxlength="80"></div>
+                        <div><label for="contactPhone">Phone</label><input id="contactPhone" class="txt" type="tel" maxlength="40"></div>
+                    </div>
+                    <p class="q-sub"><label for="siteAddress">Site address</label> <span class="q-req">Required</span></p>
+                    <input id="siteAddress" class="txt" type="text" maxlength="160">
+                    <p class="q-sub"><label for="access">Site access and contact notes</label></p>
+                    <textarea id="access" name="access" rows="2"></textarea>
+                </div>
+
+                <h2 class="sec-h">What and where</h2>
+                <div class="q">
+                    <p class="q-title">Area</p>
+                    <div class="choices" data-choices="area" data-values="Main stair|Basement stair|Upper railing|Exterior|Other"></div>
+                    <p class="q-sub"><label for="location">Location</label></p>
+                    <input id="location" class="txt" type="text" maxlength="120">
+                </div>
+                <div class="q">
+                    <p class="q-title">Product
+                        <span class="info" tabindex="0" role="button" aria-label="More information"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Tick every product the service touches.</span></span>
+                    </p>
+                    <div class="choices" data-choices="product" data-multi="1" data-values="Wood railing|Metal railing|Glass railing|Stairs|Wall rail|Other"></div>
+                </div>
+                <div class="q">
+                    <p class="q-title">Original install date <span class="q-req">Optional</span></p>
+                    <div class="date-wrap" data-date="origInstall" data-past="1" data-future="0"></div>
+                </div>
+
+                <h2 class="sec-h">Service</h2>
+                <div class="q">
+                    <p class="q-title">Service type</p>
+                    <div class="choices" data-choices="type" data-values="Repair|Adjustment|Warranty|Deficiency|Other" data-default="Repair"></div>
+                </div>
+                <div class="q">
+                    <p class="q-title"><label for="work">What needs doing</label> <span class="q-req">Required</span></p>
+                    <textarea id="work" name="work" rows="3"></textarea>
+                </div>
+                <div class="q">
+                    <p class="q-title">Likely cause
+                        <span class="info" tabindex="0" role="button" aria-label="More information"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Shown in the project description. Helps decide the billing.</span></span>
+                    </p>
+                    <div class="choices" data-choices="cause" data-values="Workmanship|Material defect|Customer damage|Other trades|Wear|Unknown"></div>
+                </div>
+
+                <h2 class="sec-h">Billing</h2>
+                <div class="q">
+                    <p class="q-title">Billing <span class="q-req">Required</span></p>
+                    <div class="choices" data-choices="billing" data-values="Charge|No charge"></div>
+                </div>
+
+                <h2 class="sec-h">Materials and labour</h2>
+                <div class="q">
+                    <p class="q-title">Materials needed</p>
+                    <div class="choices" data-choices="materials" data-values="Yes|No"></div>
+                    <div id="matBox" class="hidden">
+                        <p class="q-sub"><label for="materialList">Materials</label></p>
+                        <textarea id="materialList" name="materialList" rows="2"></textarea>
+                        <p class="q-sub">Material from</p>
+                        <div class="choices" data-choices="materialFrom" data-values="Wood shop|Metal shop|Supplier"></div>
+                    </div>
+                </div>
+                <div class="q">
+                    <p class="q-title">Labour <span class="q-req">Required</span>
+                        <span class="info" tabindex="0" role="button" aria-label="More information"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Estimated hours on site for the whole crew together. Sets the length of Perform Service Work.</span></span>
+                    </p>
+                    <div class="row2">
+                        <div><label for="crew">Crew size</label><input id="crew" name="crew" class="num" type="number" min="1" max="20" step="1" inputmode="numeric"></div>
+                        <div><label for="hours">Estimated hours</label><input id="hours" name="hours" class="num" type="number" min="0.25" max="200" step="0.25" inputmode="decimal"></div>
+                    </div>
+                </div>
+                <div class="q">
+                    <p class="q-title"><label for="specs">Specs and shop instructions</label></p>
+                    <textarea id="specs" name="specs" rows="2"></textarea>
+                </div>
+
+                <h2 class="sec-h">Schedule</h2>
+                <div class="q">
+                    <p class="q-title">Preferred service date
+                        <span class="info" tabindex="0" role="button" aria-label="More information"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Optional. The service work finishes on this day; the tasks before it share the working hours from today. Blank: planned times from today.</span></span>
+                    </p>
+                    <div class="date-wrap" data-date="svcDate" data-past="0" data-future="1"></div>
+                </div>
+                <div class="q">
+                    <p class="q-title">Owners</p>
+                    <div class="owners">
+                        <div><label for="ownSchedule">Schedule with customer</label><select id="ownSchedule" data-role="SCHEDULE"></select></div>
+                        <div id="ownMaterialsWrap"><label for="ownMaterials">Materials</label><select id="ownMaterials" data-role="MATERIALS"></select></div>
+                        <div><label for="ownService">Service work</label><select id="ownService" data-role="SERVICE"></select></div>
+                        <div id="ownInvoiceWrap"><label for="ownInvoice">Invoice</label><select id="ownInvoice" data-role="INVOICE"></select></div>
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        <section class="svc-pane svc-plan" aria-label="Service plan">
+            <p id="planName" class="plan-name"></p>
+            <p id="planMeta" class="plan-meta"></p>
+            <p id="planFit" class="plan-fit hidden"></p>
+            <div class="plan-card">
+                <div class="plan-head">Service <span id="planCount"></span></div>
+                <div id="planTasks"></div>
+            </div>
+            <div id="planTags" class="plan-tags"></div>
+        </section>
+    </main>
+
+    <footer class="app-ftr">
+        <span id="ftrMsg" class="ftr-msg" aria-live="polite"></span>
+        <button type="button" id="createBtn" class="btn-primary" disabled>Create Service Project</button>
+    </footer>
+</div>
+
+<script>
+        /* ==== SCHEDULER: BEGIN (pure, no page access; tested by tests/scheduler.test.js) ==== */
+        // INSTALL-DATE SCHEDULING (Jeffery and Jeff, Nov 18 2026).
+        // The install date is when the install is FINISHED: every task up to and including the
+        // install fits between now and close of business on that date. Close out (follow up,
+        // Google review, final invoice) comes AFTER it, at its planned length, because a job
+        // cannot be followed up before the install is done.
+        // The time before the install is not shared out evenly. Each task has a category:
+        //   with MORE time than planned, the extra goes to the elastic work (shop production,
+        //   material orders and supplier waits, scheduling buffer); site visits, drawings,
+        //   approvals and the install keep their planned length;
+        //   with LESS time, the scheduling buffer is shortened first and hardest, then orders
+        //   and checks, then production (which keeps at least 75%), each down to its floor.
+        //   Site visits, drawings, approvals, installs and supplier lead times never shrink.
+        //   If that is still too long, the person is asked first (and told which tasks).
+        // Times are counted in minutes on the working calendar below, so nothing rounds away.
+        const SCHEDULE_CONFIG = {
+            // EDIT HERE: the working week. Day 0 is Sunday ... 6 is Saturday; null = not worked.
+            // Lunch is not deducted.
+            workingHours: {
+                0: null,
+                1: ['08:00', '17:00'],
+                2: ['08:00', '17:00'],
+                3: ['08:00', '17:00'],
+                4: ['08:00', '17:00'],
+                5: ['08:00', '16:00'],
+                6: null
+            },
+            // Alberta stat holidays: skipped like weekends. Switch one off (false) to work it.
+            // One that falls on a Saturday or Sunday is observed on the next free weekday
+            // (Christmas on a Saturday: Monday; Boxing Day on the Sunday: Tuesday).
+            holidays: {
+                newYearsDay: true,     // Jan 1
+                familyDay: true,       // 3rd Monday in February
+                goodFriday: true,      // the Friday before Easter Sunday
+                victoriaDay: true,     // the Monday before May 25
+                canadaDay: true,       // Jul 1
+                heritageDay: true,     // 1st Monday in August (commonly observed)
+                labourDay: true,       // 1st Monday in September
+                thanksgiving: true,    // 2nd Monday in October
+                remembranceDay: true,  // Nov 11
+                christmasDay: true,    // Dec 25
+                boxingDay: true        // Dec 26 (commonly observed)
+            },
+            // Extra days the shop is closed, for special occasions: 'YYYY-MM-DD'.
+            closedDates: [],
+            // Alberta stays on UTC-6 all year. Fixed on purpose: a browser's own America/Edmonton
+            // data can still say UTC-7 in winter.
+            utcOffsetMinutes: -360,
+            // A planned day is 9 working hours (Jeff, Nov 18 2026). Tasks can also be planned in
+            // hours; everything is scheduled in hours and minutes.
+            plannedHoursPerDay: 9,
+            // Ask before creating when the time before the install is under one working day, or
+            // shorter than the work needs with every task at its floor (see categories).
+            confirmBelowMinutes: 540,
+            // EDIT HERE: how each kind of task bends.
+            //   stretch: share of any EXTRA time, per planned hour (0 = keeps its planned length).
+            //   floor:   share of its planned time a task keeps when time is short;
+            //   minHours: never below this many hours (or its planned time, if shorter).
+            //   order:   who is shortened first when time is short (1 first ... 4 last).
+            categories: {
+                // A scheduling buffer can shrink to 15 minutes before anything else is touched.
+                scheduling: { label: 'scheduling and site readiness', stretch: 1, floor: 0, minHours: 0.25, order: 1 },
+                ordering: { label: 'placing orders and coating drop-offs', stretch: 1, floor: 0.5, order: 2 },
+                // QA checks shrink to an hour at most; a 1 h review or photo task keeps its hour.
+                checks: { label: 'checks, reviews and photos', stretch: 0, floor: 0, minHours: 1, order: 2 },
+                other: { label: 'custom tasks', stretch: 0.3, floor: 0.5, order: 2 },
+                production: { label: 'shop production', stretch: 1, floor: 0.75, order: 3 },
+                supplierWait: { label: 'supplier lead times', stretch: 0, floor: 1, order: 4 },
+                fixed: { label: 'site visits, drawings, approvals and installs', stretch: 0, floor: 1, order: 4 },
+                closeout: { label: 'close out after the install', stretch: 0, floor: 1, order: 0 }
+            },
+            // EDIT HERE: which category each task in the plan is, by its name (trade tags such as
+            // [Rails] or [ESA] are ignored). First match wins; anything else (custom tasks) is
+            // 'other'. Covers every task the plan can create; tests check that.
+            taskCategories: [
+                ['closeout', /^(Follow Up with Customer|Google Review Request|Send Final Invoice)\b/i],
+                // The welding shop's 5 days of fabrication is named Schedule Fabrication.
+                ['production', /^(Manufacture|Assemble|Fabricate|Build|Lathe Template|Wood Shop: Make|Schedule Fabrication)\b/i],
+                // Waiting on a supplier (glass, coating, subcontracted manufacture, the standoff and
+                // base shoe order): never shortened.
+                ['supplierWait', /^(Receive |Confirm Schedule Manufacture|Order Standoffs)/i],
+                // Placing an order, and the run to the coater.
+                ['ordering', /^Order |Coating Drop Off$/i],
+                ['scheduling', /^(Schedule |Confirm Schedule Install)/i],
+                // Shop QA, dry fits, reviews of drawings, install photos and QA after an install.
+                ['checks', /^(QA - |Dry Fit|Final QA Check|Package for Pickup|Review)|Photos$/i],
+                ['fixed', /(Site Measure|Drawing|Take Off|Spec Sheet|Approve|Sign Off|Install|Perform Service|Drop Off|Collect Temp|Pickup Complete|QC Frame|Standoffs, Template)/i]
+            ]
+        };
+
+        const HandoffScheduler = (function (CFG) {
+            const DAY = 1440;
+            const pad = (n) => String(n).padStart(2, '0');
+            const sum = (a) => a.reduce((x, y) => x + y, 0);
+            const hm = (s) => { const p = String(s).split(':'); return (+p[0]) * 60 + (+p[1] || 0); };
+            // Times are "wall minutes": minutes since 1970-01-01 00:00 on the Alberta clock.
+            // Day 0 (Jan 1 1970) was a Thursday.
+            const weekday = (day) => (((day + 4) % 7) + 7) % 7;
+            const dayOf = (m) => Math.floor(m / DAY);
+            const dayOfYmd = (y, mo, d) => Math.floor(Date.UTC(y, mo - 1, d) / 86400000);
+            const dayOfIso = (iso) => {
+                const p = String(iso || '').split('-');
+                if (p.length !== 3) return null;
+                const t = Date.UTC(+p[0], +p[1] - 1, +p[2]);
+                return isNaN(t) ? null : Math.floor(t / 86400000);
+            };
+            const ymdOfDay = (day) => { const d = new Date(day * 86400000); return [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()]; };
+            const ymd = (m) => ymdOfDay(dayOf(m));
+
+            // ---- Stat holidays, computed for any year ----
+            const nthWeekday = (y, mo, wd, n) => {          // n-th weekday wd (0 Sun) of the month
+                const first = dayOfYmd(y, mo, 1);
+                return first + ((wd - weekday(first) + 7) % 7) + (n - 1) * 7;
+            };
+            const easter = (y) => {                         // Anonymous Gregorian algorithm
+                const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+                const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+                const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+                const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+                const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+                return dayOfYmd(y, month, day);
+            };
+            const HOLIDAY_RULES = {
+                newYearsDay: ["New Year's Day", (y) => dayOfYmd(y, 1, 1)],
+                familyDay: ['Family Day', (y) => nthWeekday(y, 2, 1, 3)],
+                goodFriday: ['Good Friday', (y) => easter(y) - 2],
+                victoriaDay: ['Victoria Day', (y) => { const d = dayOfYmd(y, 5, 24); return d - ((weekday(d) + 6) % 7); }],
+                canadaDay: ['Canada Day', (y) => dayOfYmd(y, 7, 1)],
+                heritageDay: ['Heritage Day', (y) => nthWeekday(y, 8, 1, 1)],
+                labourDay: ['Labour Day', (y) => nthWeekday(y, 9, 1, 1)],
+                thanksgiving: ['Thanksgiving', (y) => nthWeekday(y, 10, 1, 2)],
+                remembranceDay: ['Remembrance Day', (y) => dayOfYmd(y, 11, 11)],
+                christmasDay: ['Christmas Day', (y) => dayOfYmd(y, 12, 25)],
+                boxingDay: ['Boxing Day', (y) => dayOfYmd(y, 12, 26)]
+            };
+            const holidayCache = {};
+            const holidaysOf = (y) => {
+                if (holidayCache[y]) return holidayCache[y];
+                const out = {};
+                const list = Object.keys(HOLIDAY_RULES).filter(k => CFG.holidays && CFG.holidays[k])
+                    .map(k => [HOLIDAY_RULES[k][1](y), HOLIDAY_RULES[k][0]]).sort((a, b) => a[0] - b[0]);
+                const isWeekendDay = (d) => { const w = weekday(d); return w === 0 || w === 6; };
+                // Weekday holidays first, then each weekend one moves to the next free weekday.
+                list.forEach(([d, name]) => { out[d] = name; });
+                list.forEach(([d, name]) => {
+                    if (!isWeekendDay(d)) return;
+                    let o = d + 1;
+                    while (isWeekendDay(o) || out[o]) o++;
+                    out[o] = name + ' (observed)';
+                });
+                (CFG.closedDates || []).forEach(iso => { const d = dayOfIso(iso); if (d != null && ymdOfDay(d)[0] === y) out[d] = out[d] || 'Shop closed'; });
+                return (holidayCache[y] = out);
+            };
+            const holidayName = (day) => holidaysOf(ymdOfDay(day)[0])[day] || '';
+
+            const hoursOf = (day) => {
+                const h = CFG.workingHours[weekday(day)];
+                if (!h || holidayName(day)) return null;
+                return [day * DAY + hm(h[0]), day * DAY + hm(h[1])];
+            };
+            const anyWorkingDay = () => [0, 1, 2, 3, 4, 5, 6].some(d => CFG.workingHours[d]);
+
+            // Now, on the Alberta clock, rounded UP to the whole minute.
+            const wallNow = (nowMs) => Math.ceil(nowMs / 60000) + CFG.utcOffsetMinutes;
+
+            // The first working minute at or after m. Exactly at closing time counts as the
+            // next morning.
+            const nextWorkStart = (m) => {
+                for (let day = dayOf(m), i = 0; i < 40; day++, i++) {
+                    const h = hoursOf(day);
+                    if (h && m < h[1]) return Math.max(m, h[0]);
+                }
+                throw new Error('No working days are set in SCHEDULE_CONFIG.');
+            };
+            // The last working minute at or before m. Exactly at opening time counts as the
+            // close of the working day before.
+            const prevWorkEnd = (m) => {
+                for (let day = dayOf(m), i = 0; i < 40; day--, i++) {
+                    const h = hoursOf(day);
+                    if (h && m > h[0]) return Math.min(m, h[1]);
+                }
+                throw new Error('No working days are set in SCHEDULE_CONFIG.');
+            };
+            const workBetween = (a, b) => {
+                let total = 0;
+                for (let day = dayOf(a); day <= dayOf(b); day++) {
+                    const h = hoursOf(day);
+                    if (!h) continue;
+                    const s = Math.max(a, h[0]), e = Math.min(b, h[1]);
+                    if (e > s) total += e - s;
+                }
+                return total;
+            };
+            // Move forward by n working minutes from a working start. The result is never an
+            // opening time: a task that uses up a day ends at that day's close.
+            const advance = (s, n) => {
+                let cur = s;
+                for (let guard = 0; guard < 100000; guard++) {
+                    const h = hoursOf(dayOf(cur));
+                    const left = h[1] - cur;
+                    if (n <= left) return cur + n;
+                    n -= left;
+                    cur = nextWorkStart(h[1]);
+                }
+                throw new Error('Schedule too long.');
+            };
+
+            // Working days between a and b, each day counted by its own length (two decimals).
+            const workDaysBetween = (a, b) => {
+                let d = 0;
+                for (let day = dayOf(a); day <= dayOf(b); day++) {
+                    const h = hoursOf(day); if (!h) continue;
+                    const s0 = Math.max(a, h[0]), e0 = Math.min(b, h[1]);
+                    if (e0 > s0) d += (e0 - s0) / (h[1] - h[0]);
+                }
+                return Math.round(d * 100) / 100;
+            };
+            // The start that is n working days before end e (the reverse of advanceDays).
+            const retreatDays = (e, n) => {
+                let day = dayOf(e), h = hoursOf(day);
+                if (!h || e <= h[0]) { e = prevWorkEnd(e); day = dayOf(e); h = hoursOf(day); }
+                let f = (Math.min(e, h[1]) - h[0]) / (h[1] - h[0]), k = n;
+                while (k > f + 1e-9) { k -= f; day--; while (!hoursOf(day)) day--; h = hoursOf(day); f = 1; }
+                return h[0] + Math.round((f - k) * (h[1] - h[0]));
+            };
+            const advanceOrStay = (s, n) => (n > 0 ? advance(nextWorkStart(s), n) : s);
+            // Move forward by n WORKING DAYS from a working start: a day is a working day whatever
+            // its length, so a 1 day task that starts at opening ends at that day's close (4:00 PM
+            // on a Friday, 5:00 PM otherwise). A start part way into a day ends the same share of
+            // the way into the last day; part days (1.5) work the same way.
+            const advanceDays = (s, n) => {
+                let h = hoursOf(dayOf(s));
+                const total = (s - h[0]) / (h[1] - h[0]) + n;
+                let whole = Math.floor(total + 1e-9), frac = total - whole;
+                if (frac < 1e-9) { whole -= 1; frac = 1; }      // exactly on a day boundary: that day's close
+                let day = dayOf(s);
+                for (let i = 0; i < whole; i++) { day++; while (!hoursOf(day)) day++; }
+                h = hoursOf(day);
+                return h[0] + Math.round(frac * (h[1] - h[0]));
+            };
+
+            // Whole minutes in proportion to the weights, adding up to exactly total (largest
+            // remainder). Unless noMin, no task is left at zero while there is a minute to give.
+            const allocate = (weights, total, noMin) => {
+                const n = weights.length;
+                if (!n) return [];
+                let w = weights.map(x => (x > 0 ? x : 0));
+                let s = sum(w);
+                if (!(s > 0)) { w = w.map(() => 1); s = n; }
+                const exact = w.map(x => total * x / s);
+                const out = exact.map(x => Math.floor(x + 1e-9));
+                let rest = total - sum(out);
+                const order = exact.map((x, i) => [x - out[i], i]).sort((a, b) => (b[0] - a[0]) || (a[1] - b[1]));
+                for (let k = 0; rest > 0; k = (k + 1) % n, rest--) out[order[k][1]]++;
+                if (!noMin && total >= n) {
+                    out.forEach((v, i) => {
+                        if (v > 0) return;
+                        let j = 0;
+                        out.forEach((x, k) => { if (x > out[j]) j = k; });
+                        out[j]--; out[i]++;
+                    });
+                }
+                return out;
+            };
+            // Whole percentages that add up to exactly 100.
+            const percents = (weights) => (weights.length ? allocate(weights, 100) : []);
+
+            // Category of a task, from its name.
+            const categoryOf = (name) => {
+                // Tags in front ([Rails] [ESA]) and notes behind ([Stair 1], [12 ft], (Framework))
+                // are not part of what the task is.
+                const bare = String(name || '').replace(/^(\s*\[[^\]]*\]\s*)+/, '')
+                    .replace(/(\s*(\[[^\]]*\]|\([^)]*\)))+\s*$/, '').trim();
+                for (const [cat, re] of CFG.taskCategories) if (re.test(bare)) return cat;
+                return 'other';
+            };
+            // Planned hours for one plan row ({ amount, unit }).
+            const plannedHours = (row) => {
+                const a = parseFloat(row && row.amount);
+                const amt = a > 0 ? a : 1;
+                return row && row.unit === 'hrs' ? amt : amt * CFG.plannedHoursPerDay;
+            };
+
+            // Fit tasks into exactly `target` minutes. Tasks: { p (planned min), cat }.
+            // More time: the extra goes out by stretch x planned. Less time: categories are
+            // shortened in order down to their floors, then all but the fixed work below them;
+            // if the fixed work alone does not fit, all shrink alike and squeezed is true.
+            const fit = (ts, target) => {
+                const P = sum(ts.map(t => t.p));
+                const C = (t) => CFG.categories[t.cat] || CFG.categories.other;
+                if (!ts.length) return { mins: [], squeezed: false, belowFloor: false, floor: 0, fixed: 0, short: [] };
+                // Minimums on the quarter hour (never "4 h 3 min").
+                const q15 = (x) => Math.ceil(x / 15 - 1e-9) * 15;
+                const floors = ts.map(t => Math.min(t.p, q15(Math.max(1, t.p * C(t).floor, (C(t).minHours || 0) * 60))));
+                const floorSum = sum(floors);
+                if (target >= P) {
+                    let w = ts.map(t => C(t).stretch * t.p);
+                    if (!(sum(w) > 0)) w = ts.map(t => t.p);
+                    const add = allocate(w, target - P, true);
+                    return { mins: ts.map((t, i) => t.p + add[i]), squeezed: false, belowFloor: false, floor: floorSum, fixed: 0, short: [] };
+                }
+                const fixedIdx = ts.map((t, i) => i).filter(i => C(ts[i]).order >= 4);
+                const fixedSum = sum(fixedIdx.map(i => ts[i].p));
+                const mins = ts.map(t => t.p);
+                let D = P - target;
+                // 1. Each category in order, down to its floor.
+                const orders = Array.from(new Set(ts.map(t => C(t).order))).sort((a, b) => a - b);
+                for (const o of orders) {
+                    if (D <= 0) break;
+                    const idx = ts.map((t, i) => i).filter(i => C(ts[i]).order === o);
+                    const room = idx.map(i => mins[i] - floors[i]);
+                    const R = sum(room);
+                    if (!R) continue;
+                    const take = Math.min(D, R);
+                    const cut = allocate(room, take, true);
+                    idx.forEach((i, j) => { mins[i] -= cut[j]; });
+                    D -= take;
+                }
+                // 2. Still too long: below the floors, in the same order (scheduling first,
+                // production last), to a minute each, or to a category's minHours (a QA check
+                // keeps its hour). The fixed work is not touched.
+                let belowFloor = false;
+                const hardMin = (i) => Math.min(ts[i].p, Math.max(15, Math.round((C(ts[i]).minHours || 0) * 60)));
+                for (const o of orders) {
+                    if (D <= 0 || o >= 4) break;
+                    const idx = ts.map((t, i) => i).filter(i => C(ts[i]).order === o);
+                    const room = idx.map(i => mins[i] - hardMin(i));
+                    const R = sum(room);
+                    if (!R) continue;
+                    const take = Math.min(D, R);
+                    const cut = allocate(room, take, true);
+                    idx.forEach((i, j) => { mins[i] -= cut[j]; });
+                    D -= take; belowFloor = true;
+                }
+                // 2b. Still too long: everything but the fixed work down to 15 minutes, same order.
+                for (const o of orders) {
+                    if (D <= 0 || o >= 4) break;
+                    const idx = ts.map((t, i) => i).filter(i => C(ts[i]).order === o);
+                    const room = idx.map(i => Math.max(0, mins[i] - Math.min(ts[i].p, 15)));
+                    const R = sum(room);
+                    if (!R) continue;
+                    const take = Math.min(D, R);
+                    const cut = allocate(room, take, true);
+                    idx.forEach((i, j) => { mins[i] -= cut[j]; });
+                    D -= take; belowFloor = true;
+                }
+                const shortOf = (m, list) => list.filter(i => m[i] < floors[i])
+                    .sort((a, b) => floors[b] - floors[a]).map(i => ({ index: i, floor: floors[i] }));
+                const all = ts.map((t, i) => i);
+                // 3. Only now, when the fixed work and supplier waits alone exceed the time, do
+                // they shrink (in proportion); they are what the check window then lists.
+                if (D > 0) {
+                    const left = Math.max(0, target - sum(all.filter(i => C(ts[i]).order < 4).map(i => mins[i])));
+                    const fm = allocate(fixedIdx.map(i => ts[i].p), left);
+                    fixedIdx.forEach((i, j) => { mins[i] = fm[j]; });
+                    return { mins: mins, squeezed: true, belowFloor: true, floor: floorSum, fixed: fixedSum, short: shortOf(mins, fixedIdx) };
+                }
+                return { mins: mins, squeezed: false, belowFloor: belowFloor, floor: floorSum, fixed: fixedSum, short: shortOf(mins, all) };
+            };
+
+            const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            const fmt = {
+                // Zoho Projects formats: MM-DD-YYYY and 24 hour HH:MM.
+                zohoDate: (m) => { const d = ymd(m); return pad(d[1]) + '-' + pad(d[2]) + '-' + d[0]; },
+                zohoTime: (m) => { const t = ((m % DAY) + DAY) % DAY; return pad(Math.floor(t / 60)) + ':' + pad(t % 60); },
+                iso: (m) => { const d = ymd(m); return d[0] + '-' + pad(d[1]) + '-' + pad(d[2]); },
+                parts: (m) => ymd(m),
+                // "Tue, Dec 1" and "3:15 PM".
+                day: (m) => { const d = ymd(m); return DOW[weekday(dayOf(m))] + ', ' + MON[d[1] - 1] + ' ' + d[2]; },
+                time: (m) => {
+                    const t = ((m % DAY) + DAY) % DAY, h = Math.floor(t / 60), mi = t % 60;
+                    return ((h % 12) || 12) + ':' + pad(mi) + ' ' + (h < 12 ? 'AM' : 'PM');
+                },
+                minutes: (n) => {
+                    const h = Math.floor(n / 60), mi = n % 60;
+                    if (!h) return mi + ' min';
+                    return h + ' h' + (mi ? ' ' + mi + ' min' : '');
+                }
+            };
+            fmt.dayTime = (m) => fmt.day(m) + ', ' + fmt.time(m);
+            // Planned time as people say it: "2 h", "1 day", "1 day 3 h", "3 days 1 h 30 min"
+            // (a day is plannedHoursPerDay working hours).
+            fmt.duration = (n) => {
+                n = Math.max(0, Math.round(n));
+                const dayMin = Math.round(CFG.plannedHoursPerDay * 60);
+                const d = Math.floor(n / dayMin), rest = n - d * dayMin, h = Math.floor(rest / 60), mi = rest % 60;
+                const parts = [];
+                if (d) parts.push(d + (d === 1 ? ' day' : ' days'));
+                if (h) parts.push(h + ' h');
+                if (mi) parts.push(mi + ' min');
+                return parts.length ? parts.join(' ') : '0 min';
+            };
+
+            // Schedule every lane against the install date.
+            //   lanes:       [[{ hours, cat }, ...], ...]  planned hours and category per task, in
+            //                 work order (a bare number is hours of 'other'). Every lane starts
+            //                 at the same moment (sub-projects share a start).
+            //   tail:        planned hours of one task after every lane's close out (the Job
+            //                 Wrap-Up review on a sub-project job), or null.
+            //   installDate: 'YYYY-MM-DD'.   nowMs: the moment of scheduling (Date.now()).
+            // The lane with the most planned work before the install fills the time exactly, so
+            // its install work ends at close of business on the install date. A shorter lane
+            // gets the same stretch (k extra minutes per stretch-weighted planned minute) or, when
+            // time is short, keeps its plan if it fits. Close out tasks follow each lane's own
+            // install work, at their planned length; the tail follows the last of them.
+            //
+            // status: 'ok'      the work before the install gets at least its planned time
+            //         'tight'   elastic work is shortened to fit
+            //         'confirm' under one working day, or some task cannot get its floor
+            //                   (belowFloor; shortTasks names them; fixedShort when even the
+            //                   fixed work alone does not fit): ask before creating
+            //         'none'    no working time left before the install date
+            //         'past'    the install date is before today
+            // With 'none' and 'past' there are no task times.
+            const schedule = (opts) => {
+                if (!anyWorkingDay()) throw new Error('No working days are set in SCHEDULE_CONFIG.');
+                // A task: { hours, cat } or { days, cat } (days: working days, see advanceDays).
+                const norm = (x) => {
+                    const t = typeof x === 'number' ? { hours: x, cat: 'other' } : x;
+                    const cat = CFG.categories[t.cat] ? t.cat : 'other';
+                    const days = t.days > 0 ? t.days : 0;
+                    const hrs = days ? days * CFG.plannedHoursPerDay : (t.hours > 0 ? t.hours : 0);
+                    return { p: Math.max(1, Math.round(hrs * 60)), cat: cat, days: days };
+                };
+                const lanes = (opts.lanes || []).map(l => l.map(norm));
+                const tailT = opts.tail != null ? norm(typeof opts.tail === 'number' ? { hours: opts.tail, cat: 'closeout' } : Object.assign({ cat: 'closeout' }, opts.tail)) : null;
+                const tailP = tailT ? tailT.p : null;
+                const installDay = dayOfIso(opts.installDate);
+                if (installDay == null) throw new Error('Install date must be YYYY-MM-DD.');
+                const nowW = wallNow(opts.nowMs);
+                // A quarter hour, so due times read cleanly; or the window's own start (scheduleWindows).
+                const start = opts.startW != null ? opts.startW : nextWorkStart(Math.ceil(nowW / 15) * 15);
+                // A day task's planned time is days x plannedHoursPerDay; it is placed as whole working
+                // days (see advanceDays) whenever it gets at least that.
+                const place = (s0, t) => { const s = nextWorkStart(s0); return [s, t.days ? advanceDays(s, t.days) : advance(s, t.p)]; };
+                const end = prevWorkEnd((installDay + 1) * DAY);
+                const pre = lanes.map(l => l.map((t, i) => i).filter(i => l[i].cat !== 'closeout'));
+                const laneP = lanes.map((l, li) => sum(pre[li].map(i => l[i].p)));
+                let longest = 0;
+                laneP.forEach((p, i) => { if (p > laneP[longest]) longest = i; });
+                const P = laneP.length ? laneP[longest] : 0;
+                const steps = pre.reduce((a, x) => Math.max(a, x.length), 0);
+                const available = end > start ? workBetween(start, end) : 0;
+                const res = {
+                    status: 'ok', start: start, end: end, finish: end, installDate: opts.installDate,
+                    endsBeforeInstallDay: dayOf(end) !== installDay,
+                    installDayNote: holidayName(installDay) || (CFG.workingHours[weekday(installDay)] ? '' : 'a weekend'),
+                    availableMinutes: available, plannedMinutes: P, floorMinutes: 0, fixedMinutes: 0, fixedShort: false, belowFloor: false, shortTasks: [],
+                    ratio: P ? available / P : 1, lanes: [], tail: null, absorbed: []
+                };
+                if (installDay < dayOf(nowW)) { res.status = 'past'; return res; }
+                if (available < Math.max(1, steps)) { res.status = 'none'; return res; }
+                if (!lanes.length) return res;   // nothing planned yet
+
+                const lt = (li) => pre[li].map(i => lanes[li][i]);
+                const main = fit(lt(longest), available);
+                res.floorMinutes = main.floor;
+                res.fixedMinutes = main.fixed;
+                res.belowFloor = !!main.belowFloor;
+                // Tasks that cannot get their minimum, biggest first, as indexes into the lane.
+                res.shortTasks = (main.short || []).map(x => ({ index: pre[longest][x.index], floor: x.floor }));
+                // Stretch rate from the longest lane, shared by the others.
+                const ew = (ts) => sum(ts.map(t => (CFG.categories[t.cat].stretch) * t.p));
+                const k = available > P && ew(lt(longest)) > 0 ? (available - P) / ew(lt(longest)) : 0;
+                let lastEnd = start;
+                lanes.forEach((l, li) => {
+                    const ts = lt(li);
+                    let mins;
+                    if (li === longest) mins = main.mins;
+                    else {
+                        const target = available >= P ? Math.min(available, laneP[li] + Math.round(k * ew(ts)))
+                            : Math.min(laneP[li], available);
+                        const f = fit(ts, target);
+                        if (f.squeezed) res.fixedShort = true;
+                        if (f.belowFloor) res.belowFloor = true;
+                        mins = f.mins;
+                    }
+                    const out = new Array(l.length);
+                    // Place the work before the install. Every task end falls on the quarter hour. A
+                    // day task that gets at least its planned time runs whole working days (a Friday
+                    // day ends at 4:00 PM). Checks and fixed work keep exactly their minutes; any
+                    // shift is taken up by the largest task that absorbs time (scheduling,
+                    // production, orders), and the last task ends exactly at the lane's end.
+                    const quarter = (e, s) => {
+                        let q = Math.round(e / 15) * 15;
+                        const h = hoursOf(dayOf(q));
+                        if (!h || q <= h[0]) q = prevWorkEnd(q); else if (q > h[1]) q = h[1];
+                        return q > s ? q : e;
+                    };
+                    // The longest lane ends at the install date's close; a shorter one on a quarter hour.
+                    const raw = advanceOrStay(start, sum(mins));
+                    const target = li === longest ? raw : quarter(raw, start);
+                    const last = pre[li].length - 1;
+                    const layout = (m, aligned) => {
+                        let cur = start; const pos = [];
+                        pre[li].forEach((i, j) => {
+                            const t = l[i], n = m[j], C0 = CFG.categories[t.cat];
+                            const s = n > 0 ? nextWorkStart(cur) : cur;
+                            const kept = aligned && t.days > 0 && (n === t.p || (n > t.p && !C0.stretch));
+                            let e = n <= 0 ? s : (kept ? advanceDays(s, t.days) : advance(s, n));
+                            if (n > 0 && j < last) {
+                                e = quarter(e, s);
+                                if (workBetween(s, e) < 15) e = quarter(advance(s, 15), s);   // no task under 15 minutes
+                            }
+                            if (j === last && target > s) e = target;
+                            pos.push([s, e, kept && j !== last]); cur = e;
+                        });
+                        return { pos: pos, end: cur };
+                    };
+                    let m = mins.slice(), lay = layout(m, true);
+                    // The last task keeps its time: whole days for a day task, else its minutes.
+                    const lt0 = l[pre[li][last]];
+                    const lastKeep = lt0 && lt0.days > 0 && (mins[last] === lt0.p || (mins[last] > lt0.p && !CFG.categories[lt0.cat].stretch));
+                    const need = () => lastKeep ? workBetween(retreatDays(target, lt0.days), target) : m[last];
+                    const absorbs = (j) => (CFG.categories[ts[j].cat].stretch || 0) > 0 && (CFG.categories[ts[j].cat].order || 0) < 4;
+                    const soak = ts.map((t, j) => j).filter(j => j !== last && absorbs(j)).sort((a, b) => m[b] - m[a])[0];
+                    const residual = () => { const p0 = lay.pos[last]; return p0 ? workBetween(p0[0], p0[1]) - need() : 0; };
+                    // Give the shift to the absorbing task until the last task keeps its time. A day
+                    // task's length depends on where it starts (a Friday is shorter), so nearby
+                    // values are tried too; failing that, day tasks are placed by their minutes.
+                    const solve = (aligned) => {
+                        lay = layout(m, aligned);
+                        for (let tries = 0; tries < 8 && soak != null && residual() !== 0; tries++) {
+                            const r0 = residual();
+                            if (m[soak] + r0 < 15) break;
+                            m[soak] += r0; lay = layout(m, aligned);
+                        }
+                        if (soak == null || residual() === 0) return;
+                        const base = m[soak];
+                        for (const d of [15, -15, 30, -30, 45, -45, 60, -60]) {
+                            if (base + d < 15) continue;
+                            m[soak] = base + d; lay = layout(m, aligned);
+                            if (residual() === 0) return;
+                        }
+                        m[soak] = base; lay = layout(m, aligned);
+                    };
+                    solve(true);
+                    if (soak != null && residual() !== 0) { m = mins.slice(); solve(false); }
+                    const lp = lay.pos[last];
+                    if (lp && lastKeep && residual() === 0) lp[2] = true;
+                    if (!lp || lay.end !== target || (lp[1] <= lp[0] && m[last] > 0) || Math.abs(residual()) > Math.max(30, m[last] / 2)) { m = mins.slice(); lay = layout(m, false); }
+                    const actual = lay.pos.map(([s, e]) => workBetween(s, e));
+                    const pct = percents(actual);
+                    pre[li].forEach((i, j) => {
+                        const kept = lay.pos[j][2];
+                        const wd = l[i].days ? workDaysBetween(lay.pos[j][0], lay.pos[j][1]) : 0;
+                        const sameDays = l[i].days && Math.abs(wd - l[i].days) < 0.005;
+                        out[i] = { minutes: actual[j], planned: l[i].p, delta: (kept || sameDays) ? 0 : actual[j] - l[i].p, keptDays: (kept || sameDays) ? l[i].days : 0, workDays: wd,
+                                   cat: l[i].cat, percent: pct[j], after: false, start: lay.pos[j][0], end: lay.pos[j][1] };
+                    });
+                    let cur = lay.end;
+                    const installEnd = cur;
+                    // Close out after the install, at its planned length (whole working days for a
+                    // day task), starting at opening time on the next working day.
+                    let firstClose = true;
+                    l.forEach((t, i) => {
+                        if (t.cat !== 'closeout') return;
+                        if (firstClose) {
+                            firstClose = false;
+                            let d = dayOf(cur) + 1;
+                            while (!hoursOf(d)) d++;
+                            cur = hoursOf(d)[0];
+                        }
+                        const [s, e] = place(cur, t);
+                        cur = e;
+                        out[i] = { minutes: workBetween(s, e), planned: t.p, delta: 0, keptDays: t.days, workDays: t.days, cat: t.cat, percent: 0, after: true, start: s, end: e };
+                    });
+                    if (cur > lastEnd) lastEnd = cur;
+                    res.lanes.push({ minutes: sum(mins), installEnd: installEnd, end: cur, tasks: out });
+                });
+                if (main.squeezed) res.fixedShort = true;
+                if (tailT) {
+                    const [s, e] = place(lastEnd, tailT);
+                    res.tail = { minutes: workBetween(s, e), planned: tailP, delta: 0, keptDays: tailT.days, cat: 'closeout', percent: 0, after: true, start: s, end: e };
+                    lastEnd = e;
+                }
+                res.finish = lastEnd;
+                if (res.belowFloor || res.fixedShort || available < CFG.confirmBelowMinutes) res.status = 'confirm';
+                else if (available < P) res.status = 'tight';
+                // Where the time went in the longest lane, biggest change first.
+                res.absorbed = pre[longest].map(i => ({ index: i, delta: res.lanes[longest].tasks[i].delta, cat: lanes[longest][i].cat }))
+                    .filter(x => x.delta !== 0).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+                res.longest = longest;
+                return res;
+            };
+
+            // A task as schedule() reads it: { hours, cat } or { days, cat }.
+            const normTask = (x) => {
+                const t = typeof x === 'number' ? { hours: x, cat: 'other' } : x;
+                const cat = CFG.categories[t.cat] ? t.cat : 'other';
+                const days = t.days > 0 ? t.days : 0;
+                const hrs = days ? days * CFG.plannedHoursPerDay : (t.hours > 0 ? t.hours : 0);
+                return { p: Math.max(1, Math.round(hrs * 60)), cat: cat, days: days };
+            };
+            const quarterAfter = (e, s) => {
+                let q = Math.round(e / 15) * 15;
+                const h = hoursOf(dayOf(q));
+                if (!h || q <= h[0]) q = prevWorkEnd(q); else if (q > h[1]) q = h[1];
+                if (q <= s || workBetween(s, q) < 15) q = Math.max(q, Math.ceil(advance(s, 15) / 15) * 15);
+                return q;
+            };
+            // Close out after the install: opening time on the next working day, then in order at
+            // its planned length (whole working days for a day task).
+            const placeCloseOut = (l, installEnd, out) => {
+                let cur = installEnd, first = true;
+                l.forEach((t, i) => {
+                    if (t.cat !== 'closeout') return;
+                    if (first) { first = false; let d = dayOf(cur) + 1; while (!hoursOf(d)) d++; cur = hoursOf(d)[0]; }
+                    const s = nextWorkStart(cur), e = t.days ? advanceDays(s, t.days) : advance(s, t.p);
+                    cur = e;
+                    out[i] = { minutes: workBetween(s, e), planned: t.p, delta: 0, keptDays: t.days, workDays: t.days, cat: t.cat, percent: 0, after: true, start: s, end: e };
+                });
+                return cur;
+            };
+            // A lane with no install date: every task at its planned time from the start.
+            const plannedLane = (items, start) => {
+                const l = items.map(normTask), out = new Array(l.length);
+                let cur = start;
+                const pre = l.map((t, i) => i).filter(i => l[i].cat !== 'closeout');
+                const P = sum(pre.map(i => l[i].p));
+                pre.forEach(i => {
+                    const t = l[i], s = nextWorkStart(cur);
+                    const e = quarterAfter(t.days ? advanceDays(s, t.days) : advance(s, t.p), s);
+                    out[i] = { minutes: workBetween(s, e), planned: t.p, delta: 0, keptDays: t.days, workDays: t.days ? workDaysBetween(s, e) : 0,
+                               cat: t.cat, percent: 0, after: false, start: s, end: e };
+                    cur = e;
+                });
+                const pct = percents(pre.map(i => out[i].minutes));
+                pre.forEach((i, j) => { out[i].percent = pct[j]; });
+                const installEnd = cur;
+                const finish = placeCloseOut(l, installEnd, out);
+                return { status: 'planned', start: start, end: installEnd, finish: finish, installDate: null, availableMinutes: P, plannedMinutes: P,
+                         floorMinutes: 0, fixedMinutes: 0, fixedShort: false, belowFloor: false, shortTasks: [], ratio: 1, absorbed: [], longest: 0,
+                         lanes: [{ minutes: P, installEnd: installEnd, end: finish, tasks: out }] };
+            };
+
+            // EACH SUB-PROJECT IS ITS OWN WINDOW (Jeff, Nov 20 2026). lanes: [{ tasks, startDate, endDate }]
+            // with 'YYYY-MM-DD' or blank dates. Each lane is fitted between its own start (blank or past:
+            // now) and its own install date (blank: planned times, no stretching or squeezing). Lanes may
+            // overlap. tail (the Google review) follows the last lane's close out. mode 'planned' ignores
+            // every install date; a lane with planned: true ignores its own. A lane result is schedule()'s, plus status 'planned' (no install date)
+            // or 'order' (install date before the start date), startDate and pastStart.
+            const scheduleWindows = (opts) => {
+                if (!anyWorkingDay()) throw new Error('No working days are set in SCHEDULE_CONFIG.');
+                const nowW = wallNow(opts.nowMs), today = dayOf(nowW);
+                const nowStart = nextWorkStart(Math.ceil(nowW / 15) * 15);
+                const out = { lanes: [], tail: null, finish: null, start: null };
+                (opts.lanes || []).forEach(L => {
+                    const sd = L.startDate ? dayOfIso(L.startDate) : null;
+                    const ed = L.endDate ? dayOfIso(L.endDate) : null;
+                    const pastStart = sd != null && sd < today;
+                    const startW = sd != null && sd > today ? nextWorkStart(sd * DAY) : nowStart;
+                    let r;
+                    if (ed != null && opts.mode !== 'planned' && !L.planned) {
+                        if (sd != null && ed < sd) { r = plannedLane(L.tasks || [], startW); r.status = 'order'; r.installDate = L.endDate; }
+                        else {
+                            r = schedule({ lanes: [L.tasks || []], tail: null, installDate: L.endDate, nowMs: opts.nowMs, startW: startW });
+                            if (r.status === 'past' || r.status === 'none') {
+                                const st = r.status, keep = r;
+                                r = plannedLane(L.tasks || [], startW);
+                                r.status = st; r.installDate = L.endDate; r.endsBeforeInstallDay = keep.endsBeforeInstallDay; r.installDayNote = keep.installDayNote;
+                            } else if (!r.lanes.length) r = plannedLane(L.tasks || [], startW);
+                        }
+                    } else r = plannedLane(L.tasks || [], startW);
+                    r.startDate = L.startDate || ''; r.pastStart = pastStart; r.windowStart = startW;
+                    out.lanes.push(r);
+                    if (out.start == null || startW < out.start) out.start = startW;
+                });
+                let lastEnd = null;
+                out.lanes.forEach(r => { const e = r.lanes[0] ? r.lanes[0].end : r.finish; if (e != null && (lastEnd == null || e > lastEnd)) lastEnd = e; });
+                if (opts.tail != null && lastEnd != null) {
+                    const t = normTask(typeof opts.tail === 'number' ? { hours: opts.tail, cat: 'closeout' } : Object.assign({ cat: 'closeout' }, opts.tail));
+                    const s = nextWorkStart(lastEnd), e = t.days ? advanceDays(s, t.days) : advance(s, t.p);
+                    out.tail = { minutes: workBetween(s, e), planned: t.p, delta: 0, keptDays: t.days, workDays: t.days, cat: 'closeout', percent: 0, after: true, start: s, end: e };
+                    lastEnd = e;
+                }
+                out.finish = lastEnd;
+                return out;
+            };
+
+            // "Mon to Thu 8:00 AM to 5:00 PM, Fri 8:00 AM to 4:00 PM", from workingHours.
+            const describeWeek = () => {
+                const t = (x) => fmt.time(hm(x));
+                const groups = [];
+                [1, 2, 3, 4, 5, 6, 0].forEach(d => {
+                    const h = CFG.workingHours[d];
+                    if (!h) return;
+                    const key = h[0] + '-' + h[1], g = groups[groups.length - 1];
+                    if (g && g.key === key && g.last === (d + 6) % 7) { g.last = d; g.to = d; }
+                    else groups.push({ key: key, from: d, to: d, last: d, h: h });
+                });
+                return groups.map(g => DOW[g.from] + (g.to !== g.from ? ' to ' + DOW[g.to] : '') + ' ' + t(g.h[0]) + ' to ' + t(g.h[1])).join(', ');
+            };
+
+            return {
+                config: CFG, schedule: schedule, scheduleWindows: scheduleWindows, plannedLane: plannedLane, fit: fit, describeWeek: describeWeek, categoryOf: categoryOf,
+                allocate: allocate, percents: percents, plannedHours: plannedHours,
+                wallNow: wallNow, nextWorkStart: nextWorkStart, prevWorkEnd: prevWorkEnd, workBetween: workBetween,
+                advance: advance, advanceDays: advanceDays, retreatDays: retreatDays, workDaysBetween: workDaysBetween, dayOfIso: dayOfIso, weekday: weekday, fmt: fmt, easter: easter,
+                holidayName: holidayName,
+                holidayOfIso: (iso) => { const d = dayOfIso(iso); return d == null ? '' : holidayName(d); },
+                // A working day? For the planned-days schedule, which counts whole days.
+                isWorkDayIso: (iso) => { const d = dayOfIso(iso); return d != null && !!hoursOf(d); },
+                holidaysOfYear: (y) => { const h = holidaysOf(y); const o = {}; Object.keys(h).forEach(d => { const q = ymdOfDay(+d); o[q[0] + '-' + pad(q[1]) + '-' + pad(q[2])] = h[d]; }); return o; },
+                todayIso: (nowMs) => fmt.iso(wallNow(nowMs))
+            };
+        })(SCHEDULE_CONFIG);
+        /* ==== SCHEDULER: END ==== */
+
+        /* ==== SERVICE PLAN: BEGIN (pure, no page access; tested by tests/service.test.js) ==== */
+        const ServicePlan = {
+            TYPES: ['Repair', 'Adjustment', 'Warranty', 'Deficiency', 'Other'],
+            LIST: 'Service tasks',
+            // "SERVICE - <Deal name>", then "SERVICE 2 - <Deal name>" and up when the Deal already holds
+            // service projects. At most 150 characters: the deal part is shortened, the prefix stays.
+            projectName: (dealName, existing) => {
+                const deal = String(dealName || '').trim() || 'Deal';
+                let max = 0;
+                (existing || []).forEach(n => {
+                    const m = /^SERVICE(?: (\d+))? - (.*)$/.exec(String(n || '').trim());
+                    if (m && m[2].trim().toLowerCase() === deal.toLowerCase()) max = Math.max(max, m[1] ? +m[1] : 1);
+                });
+                const prefix = max ? 'SERVICE ' + (max + 1) + ' - ' : 'SERVICE - ';
+                return (prefix + deal).length > 150 ? prefix + deal.slice(0, 150 - prefix.length).trim() : prefix + deal;
+            },
+            // One line, safe in a task name: no quotes, backslashes or line breaks; at most n characters.
+            oneLine: (s, n) => {
+                const t = String(s || '').replace(/[\r\n\t]+/g, ', ').replace(/["\\]/g, '').replace(/\s+/g, ' ').replace(/(, )+/g, ', ').trim().replace(/^,|,$/g, '').trim();
+                return t.length > n ? t.slice(0, n - 1).trim() + '\u2026' : t;
+            },
+            // The tasks, in work order. role: who owns it (SCHEDULE, MATERIALS, SERVICE, INVOICE).
+            tasks: (f) => {
+                const out = [];
+                const add = (t) => out.push(Object.assign({ site: false, esa: false, note: '' }, t));
+                add({ name: 'Schedule Service with Customer', unit: 'days', amount: 1, role: 'SCHEDULE' });
+                if (f.materials === 'Yes') {
+                    const list = ServicePlan.oneLine(f.materialList, 90);
+                    add({ name: 'Order Materials', unit: 'days', amount: 2, role: 'MATERIALS', note: list ? ' (' + list + ')' : '' });
+                    if (f.materialFrom === 'Wood shop' || f.materialFrom === 'Metal shop') {
+                        add({ name: 'Manufacture Materials', unit: 'days', amount: 1, role: 'MATERIALS', note: ' (' + f.materialFrom + ')' });
+                    }
+                }
+                const hours = Math.max(0.25, Math.round((parseFloat(f.hours) || 1) * 4) / 4);
+                const crew = Math.max(1, parseInt(f.crew, 10) || 1);
+                add({ name: 'Perform Service Work', unit: 'hrs', amount: hours, role: 'SERVICE', site: true, esa: true,
+                      note: ' (crew of ' + crew + ')' });
+                add({ name: 'Service Photos', unit: 'hrs', amount: 1, role: 'SERVICE', site: true });
+                add({ name: 'Follow Up with Customer', unit: 'days', amount: 1, role: 'SCHEDULE' });
+                if (f.billing === 'Charge') add({ name: 'Send Final Invoice', unit: 'hrs', amount: 2, role: 'INVOICE' });
+                return out;
+            },
+            // The name Zoho gets: the trade, then the task, then its note.
+            taskName: (t) => '[Service] ' + t.name + (t.note || ''),
+            tags: (f) => ['Service'].concat(f.billing === 'No charge' ? ['No Charge'] : []),
+            // The project description (and the "Service request" Status post): one section per heading,
+            // real line breaks, short labels, empty answers left out.
+            description: (f) => {
+                const t = (x) => String(x == null ? '' : x).trim();
+                const sections = [];
+                const sec = (title, lines) => { const l = lines.filter(Boolean); if (l.length) sections.push([title].concat(l).join('\n')); };
+                const line = (label, v) => t(v) ? label + ': ' + t(v) : '';
+                const block = (label, v) => t(v) ? label + ':\n' + t(v) : '';
+                sec('Request', [line('Reported by', f.reportedBy), line('Date reported', f.reportedLabel), line('Urgency', f.urgency)]);
+                sec('Contact & Site', [line('Contact', [t(f.contactName), t(f.contactPhone)].filter(Boolean).join(', ')),
+                                       line('Site', f.site), block('Access', f.access)]);
+                sec('What & Where', [line('Area', [t(f.area), t(f.location)].filter(Boolean).join(', ')),
+                                     line('Product', (f.product || []).join(', ')), line('Original install', f.origInstallLabel)]);
+                sec('Service', [line('Type', f.type), block('What needs doing', f.work), line('Likely cause', f.cause),
+                                line('Preferred date', f.dateLabel)]);
+                sec('Billing', [t(f.billing)]);
+                sec('Materials', f.materials === 'Yes'
+                    ? ['From the ' + (f.materialFrom === 'Supplier' ? 'supplier' : t(f.materialFrom).toLowerCase()), t(f.materialList)]
+                    : ['None (labour only)']);
+                if (parseFloat(f.hours) > 0) sec('Labour', ['Crew of ' + Math.max(1, parseInt(f.crew, 10) || 1) + ', ' + parseFloat(f.hours) + ' h estimated']);
+                sec('Specs & Shop Instructions', [t(f.specs)]);
+                return sections.join('\n\n');
+            },
+            // The short meta line of the "Service request" Status post.
+            requestMeta: (f) => [f.reportedBy ? 'Reported by ' + f.reportedBy : '', f.reportedLabel || '', f.urgency === 'Urgent' ? 'Urgent' : '']
+                .filter(Boolean).join(', '),
+            // What is still needed before Create, in form order.
+            missing: (f) => {
+                const m = [];
+                if (!f.reportedBy) m.push('Reported by');
+                if (!String(f.site || '').trim()) m.push('Site address');
+                if (!String(f.work || '').trim()) m.push('What needs doing');
+                if (!f.billing) m.push('Billing');
+                if (f.materials === 'Yes' && !String(f.materialList || '').trim()) m.push('Materials');
+                if (f.materials === 'Yes' && !f.materialFrom) m.push('Material from');
+                if (!(parseInt(f.crew, 10) >= 1) || !(parseFloat(f.hours) > 0)) m.push('Labour');
+                return m;
+            }
+        };
+        /* ==== SERVICE PLAN: END ==== */
+</script>
+<script>
+(() => {
+    const $ = (id) => document.getElementById(id);
+    const S = HandoffScheduler;
+    const HOURS_PER_DAY = SCHEDULE_CONFIG.plannedHoursPerDay;
+    let dealId = '', dealName = '';
+    let users = [];
+    let existingProjects = null;          // names of the projects on this Deal; null until read
+    let tagColors = {};                   // portal tag colours by lower-case name
+    let busy = false;
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const dayLabel = (iso) => iso ? S.fmt.day(S.dayOfIso(iso) * 1440) + ', ' + iso.slice(0, 4) : '';
+
+    // ---- Theme ----
+    const paintTheme = () => { $('themeBtn').textContent = document.documentElement.classList.contains('light') ? 'Dark' : 'Light'; };
+    $('themeBtn').addEventListener('click', () => {
+        const light = document.documentElement.classList.toggle('light');
+        try { localStorage.setItem('ironwood_theme', light ? 'light' : 'dark'); } catch (e) {}
+        paintTheme();
+    });
+    paintTheme();
+
+    // ---- Choice groups: radios, or checkboxes for data-multi ----
+    document.querySelectorAll('[data-choices]').forEach(g => {
+        const name = g.getAttribute('data-choices'), multi = g.hasAttribute('data-multi'), def = g.getAttribute('data-default');
+        g.innerHTML = g.getAttribute('data-values').split('|').map(v => '<label class="choice"><input type="' + (multi ? 'checkbox' : 'radio')
+            + '" name="' + name + '" value="' + esc(v) + '"' + (v === def ? ' checked' : '') + '>' + esc(v) + '</label>').join('');
+    });
+
+    // ---- Date fields: the Handoff calendar (a month at a time, weekends dimmer, today ringed) ----
+    const dates = {};
+    (() => {
+        const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+        const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        const ICON = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path stroke-linecap="round" d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+        const all = [];
+        document.querySelectorAll('.date-wrap[data-date]').forEach(w => {
+            const id = w.getAttribute('data-date'), past = w.getAttribute('data-past') === '1', future = w.getAttribute('data-future') === '1';
+            w.innerHTML = '<input type="hidden" id="' + id + '" value="">'
+                + '<button type="button" class="pref-btn" aria-haspopup="dialog" aria-expanded="false">' + ICON + '<span>Choose a date</span></button>'
+                + '<button type="button" class="pref-clear hidden">Clear</button><div class="pref-cal hidden" role="dialog" aria-label="Choose a date"></div>';
+            const input = w.querySelector('input'), btn = w.querySelector('.pref-btn'), clear = w.querySelector('.pref-clear'), cal = w.querySelector('.pref-cal');
+            let view = null;
+            const close = () => { cal.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); };
+            const setValue = (v, quiet) => {
+                input.value = v;
+                btn.querySelector('span').textContent = v ? dayLabel(v) : 'Choose a date';
+                clear.classList.toggle('hidden', !v);
+                if (!quiet) { delete $('ftrMsg').dataset.result; refresh(); }
+            };
+            const draw = () => {
+                const today = new Date(); today.setHours(0, 0, 0, 0);
+                const first = new Date(view.getFullYear(), view.getMonth(), 1);
+                const lead = (first.getDay() + 6) % 7, days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+                const atNow = view.getFullYear() === today.getFullYear() && view.getMonth() === today.getMonth();
+                let h = '<div class="pref-cal-head"><button type="button" class="pref-nav" data-nav="-1" aria-label="Previous month"' + (!past && atNow ? ' disabled' : '') + '>&#8249;</button>'
+                    + '<span class="pref-cal-title">' + MONTHS[view.getMonth()] + ' ' + view.getFullYear() + '</span>'
+                    + '<button type="button" class="pref-nav" data-nav="1" aria-label="Next month"' + (!future && atNow ? ' disabled' : '') + '>&#8250;</button></div><div class="pref-grid">'
+                    + ['Mo','Tu','We','Th','Fr','Sa','Su'].map(d => '<span class="pref-dow">' + d + '</span>').join('');
+                for (let i = 0; i < lead; i++) h += '<button type="button" class="pref-day blank" tabindex="-1"></button>';
+                for (let d = 1; d <= days; d++) {
+                    const dt = new Date(view.getFullYear(), view.getMonth(), d), v = iso(dt), wd = dt.getDay();
+                    const off = (!past && dt < today) || (!future && dt > today);
+                    const cls = ['pref-day'];
+                    if (wd === 0 || wd === 6) cls.push('weekend');
+                    if (+dt === +today) cls.push('today');
+                    if (v === input.value) cls.push('sel');
+                    h += '<button type="button" class="' + cls.join(' ') + '" data-day="' + v + '"' + (off ? ' disabled' : '') + '>' + d + '</button>';
+                }
+                h += '</div><div class="pref-cal-foot"><button type="button" data-act="clear">Clear</button><button type="button" data-act="today">Today</button></div>';
+                cal.innerHTML = h;
+            };
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (!cal.classList.contains('hidden')) { close(); return; }
+                all.forEach(o => o.close());
+                const v = input.value;
+                const base = v ? new Date(+v.slice(0, 4), +v.slice(5, 7) - 1, 1) : new Date();
+                view = new Date(base.getFullYear(), base.getMonth(), 1);
+                draw();
+                cal.classList.remove('hidden');
+                btn.setAttribute('aria-expanded', 'true');
+            });
+            cal.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const b = e.target.closest('button');
+                if (!b || b.disabled) return;
+                if (b.dataset.nav) { view = new Date(view.getFullYear(), view.getMonth() + (+b.dataset.nav), 1); draw(); return; }
+                if (b.dataset.act === 'clear') { setValue(''); close(); return; }
+                if (b.dataset.act === 'today') { setValue(iso(new Date())); close(); return; }
+                if (b.dataset.day) { setValue(b.dataset.day); close(); }
+            });
+            clear.addEventListener('click', () => setValue(''));
+            const api = { close: close, set: setValue, get: () => input.value };
+            all.push(api);
+            dates[id] = api;
+        });
+        document.addEventListener('click', (e) => { if (!e.target.closest('.date-wrap')) all.forEach(o => o.close()); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') all.forEach(o => o.close()); });
+    })();
+    dates.reported.set(todayIso(), true);
+
+    // ---- Users (the Handoff roster rules: the same hidden people) ----
+    const HIDDEN = ['tylerscotttessier', 'tylerscottessier'];
+    const keyOf = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const hidden = (u) => HIDDEN.some(h => [u.name, u.full_name, u.email].some(c => keyOf(c) && keyOf(c).indexOf(h) !== -1));
+    const findUser = (terms) => users.find(u => u.name && terms.some(t => u.name.toLowerCase().indexOf(t) !== -1)) || null;
+    const DEFAULTS = { SCHEDULE: ['matthew', 'matt'], SERVICE: ['joel'], INVOICE: ['jeffery', 'jeffrey'] };
+    const val = (n) => (document.querySelector('input[name="' + n + '"]:checked') || {}).value || '';
+    const materialDefault = () => (val('materialFrom') === 'Metal shop' ? ['jeffery', 'jeffrey'] : ['thomas', 'tom']);
+    const touched = new Set();
+    const fillOwners = () => {
+        const opts = '<option value="">Unassigned</option>' + users.map(u => '<option value="' + esc(u.id) + '">' + esc(u.name) + '</option>').join('');
+        document.querySelectorAll('.owners select').forEach(sel => {
+            const keep = sel.value;
+            sel.innerHTML = opts;
+            const role = sel.getAttribute('data-role');
+            const def = findUser(role === 'MATERIALS' ? materialDefault() : DEFAULTS[role]);
+            sel.value = touched.has(sel.id) && keep ? keep : (def ? def.id : '');
+        });
+    };
+    document.querySelectorAll('.owners select').forEach(sel => sel.addEventListener('change', () => { touched.add(sel.id); refresh(); }));
+    const ownerOf = (role) => {
+        const id = ({ SCHEDULE: $('ownSchedule'), MATERIALS: $('ownMaterials'), SERVICE: $('ownService'), INVOICE: $('ownInvoice') }[role] || {}).value || '';
+        return users.find(u => String(u.id) === String(id)) || null;
+    };
+
+    // ---- The form ----
+    const readForm = () => ({
+        reportedBy: val('reportedBy'), reportedLabel: dayLabel(dates.reported.get()), urgency: val('urgency'),
+        contactName: $('contactName').value, contactPhone: $('contactPhone').value, site: $('siteAddress').value, access: $('access').value,
+        area: val('area'), location: $('location').value,
+        product: Array.from(document.querySelectorAll('input[name="product"]:checked')).map(i => i.value),
+        origInstallLabel: dayLabel(dates.origInstall.get()),
+        type: val('type') || 'Other', work: $('work').value, cause: val('cause'),
+        billing: val('billing'), materials: val('materials') || 'No', materialList: $('materialList').value, materialFrom: val('materialFrom'),
+        crew: $('crew').value, hours: $('hours').value, specs: $('specs').value,
+        date: dates.svcDate.get(), dateLabel: dayLabel(dates.svcDate.get())
+    });
+
+    // ---- The schedule: the Handoff working-hours calendar ----
+    const plan = (nowMs) => {
+        const f = readForm();
+        const rows = ServicePlan.tasks(f);
+        const lane = rows.map(r => ({ hours: r.unit === 'hrs' ? r.amount : r.amount * HOURS_PER_DAY, days: r.unit === 'hrs' ? 0 : r.amount,
+                                      cat: S.categoryOf(r.name) }));
+        let W = S.scheduleWindows({ lanes: [{ tasks: lane, startDate: '', endDate: f.date || '' }], nowMs: nowMs || Date.now() });
+        let res = W.lanes[0], fit = '';
+        if (f.date) {
+            if (['confirm', 'none', 'past', 'order'].indexOf(res.status) !== -1) {
+                fit = ['bad', res.status === 'past' ? 'The preferred date has passed. Planned times from today.' : 'Not enough working time before the preferred date. Planned times from today.'];
+                W = S.scheduleWindows({ lanes: [{ tasks: lane, startDate: '', endDate: '' }], nowMs: nowMs || Date.now() });
+                res = W.lanes[0];
+            } else fit = res.status === 'tight' ? ['warn', 'Shortened to fit the preferred date.'] : ['ok', 'Fits the preferred date.'];
+        }
+        const times = res.lanes[0].tasks;
+        return { f: f, rows: rows.map((r, i) => Object.assign({}, r, { t: times[i] })), fit: fit, mode: f.date && fit[0] !== 'bad' ? 'install_date' : 'planned' };
+    };
+
+    // ---- Preview ----
+    const lenText = (r) => r.unit === 'hrs' ? S.fmt.duration(Math.round(r.amount * 60)) : (r.amount + (r.amount === 1 ? ' day' : ' days'));
+    const refresh = () => {
+        $('matBox').classList.toggle('hidden', val('materials') !== 'Yes');
+        const p = plan();
+        $('planName').textContent = 'Project: ' + ServicePlan.projectName(dealName, existingProjects || []);
+        $('hdrJob').textContent = dealName;
+        $('planMeta').textContent = [p.f.materials === 'Yes' ? 'Materials and labour' : 'Labour only', p.f.urgency === 'Urgent' ? 'Urgent' : ''].filter(Boolean).join(' · ');
+        const fitEl = $('planFit');
+        fitEl.classList.toggle('hidden', !p.fit);
+        if (p.fit) { fitEl.className = 'plan-fit ' + p.fit[0]; fitEl.textContent = p.fit[1]; }
+        $('planCount').textContent = p.rows.length + ' tasks';
+        $('planTasks').innerHTML = p.rows.map(r => {
+            const who = ownerOf(r.role);
+            return '<div class="plan-task"><span class="pt-name">' + esc(r.name + r.note) + '</span><span class="pt-len">' + esc(lenText(r)) + '</span>'
+                + '<span class="pt-when">' + esc(S.fmt.dayTime(r.t.start) + ' to ' + S.fmt.dayTime(r.t.end)) + ' &middot; ' + esc(who ? who.name : 'Unassigned') + '</span></div>';
+        }).join('');
+        $('planTags').innerHTML = ServicePlan.tags(p.f).map(t => '<span class="tag">' + esc(t) + '</span>').join('');
+        $('ownMaterialsWrap').classList.toggle('hidden', p.f.materials !== 'Yes');
+        $('ownInvoiceWrap').classList.toggle('hidden', p.f.billing !== 'Charge');
+        if (!busy) gate();
+    };
+    const gate = () => {
+        const miss = ServicePlan.missing(readForm());
+        let reason = miss.length ? 'Answer ' + miss.join(', ') + ' first' : '';
+        if (!reason && !dealId) reason = 'Open this from a Deal';
+        if (!reason && existingProjects === null) reason = 'Reading the projects on this Deal';
+        $('createBtn').disabled = !!reason;
+        $('createBtn').title = reason;
+        const m = $('ftrMsg');
+        if (!m.dataset.result) { m.className = 'ftr-msg'; m.textContent = reason; }
+    };
+    $('svcForm').addEventListener('input', () => { delete $('ftrMsg').dataset.result; refresh(); });
+    $('svcForm').addEventListener('change', (e) => {
+        delete $('ftrMsg').dataset.result;
+        if (e.target && e.target.name === 'materialFrom' && !touched.has('ownMaterials')) {
+            const d = findUser(materialDefault());
+            if (d) $('ownMaterials').value = d.id;
+        }
+        refresh();
+    });
+
+    // ---- The payload: the Handoff shape, one milestone "Service", plus the request as a Status post ----
+    const buildPayload = () => {
+        const p = plan();
+        const f = p.f;
+        const name = ServicePlan.projectName(dealName, existingProjects || []);
+        const z = (m) => S.fmt.zohoDate(m), tm = (m) => S.fmt.zohoTime(m);
+        const tasks = p.rows.map(r => {
+            const u = ownerOf(r.role);
+            return { name: ServicePlan.taskName(r), person_responsible: u ? String(u.id) : '', zuid: u ? (u.email || '') : '',
+                     owner_name: u ? u.name : '', start_date: z(r.t.start), end_date: z(r.t.end),
+                     days: (r.unit === 'hrs' ? r.amount : r.amount * HOURS_PER_DAY) / HOURS_PER_DAY, chain_group: 0,
+                     start_time: tm(r.t.start), end_time: tm(r.t.end), list: ServicePlan.LIST };
+        });
+        const owner = ownerOf('SCHEDULE');
+        const first = p.rows[0].t.start, last = p.rows[p.rows.length - 1].t.end;
+        const desc = ServicePlan.description(f);
+        return {
+            project_name: name,
+            notes: '', project_only_notes: [],
+            task_lists: { [ServicePlan.LIST]: tasks },
+            project_tags: ServicePlan.tags(f).map(t => ({ name: t, color_class: tagColors[t.toLowerCase()] || 'bg-tag19' })),
+            project_owner: owner ? String(owner.id) : 'UNASSIGNED',
+            needed_by: f.date || '', install_date: f.date || '',
+            install_date_label: f.date ? f.dateLabel : '', install_date_title: 'Service date',
+            schedule_mode: p.mode,
+            project_start: z(first), project_end: z(last),
+            project_name_suffix: '',
+            project_description: desc,
+            // Posted to the project's Status feed before the CRM notes.
+            status_posts: [{ title: 'Service request', meta: ServicePlan.requestMeta(f), body: desc }],
+            milestones: [{ name: 'Service', list: ServicePlan.LIST, owner: owner ? String(owner.id) : '', flag: 'internal', start_date: z(first), end_date: z(last) }],
+            ordered_tasks: tasks.map(t => Object.assign({}, t)),
+            list_create_order: [ServicePlan.LIST]
+        };
+    };
+    window.buildServicePayload = buildPayload;
+
+    // A retry after a failed or partial create keeps the same name, so the function reuses that
+    // project instead of starting a SERVICE 2. Cleared once a create succeeds.
+    const pendingKey = () => 'ironwood_service_pending_' + dealId;
+    const pendingName = () => { try { const p = JSON.parse(localStorage.getItem(pendingKey()) || 'null'); return p && Date.now() - p.at < 7 * 864e5 ? p.name : ''; } catch (e) { return ''; } };
+
+    $('createBtn').addEventListener('click', async () => {
+        if ($('createBtn').disabled || busy) return;
+        const payload = buildPayload();
+        const retry = pendingName();
+        if (retry) payload.project_name = retry;
+        busy = true;
+        const btn = $('createBtn'), msg = $('ftrMsg');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spin" aria-hidden="true"></span>Creating';
+        msg.className = 'ftr-msg'; msg.textContent = 'Creating ' + payload.project_name + ' in Zoho Projects';
+        msg.dataset.result = '1';
+        try { localStorage.setItem(pendingKey(), JSON.stringify({ name: payload.project_name, at: Date.now() })); } catch (e) {}
+        let ok = false, text = '';
+        try {
+            const res = await ZOHO.CRM.FUNCTIONS.execute('create_handoff_tasks', { arguments: JSON.stringify({ dealId: dealId, payload: JSON.stringify(payload) }) });
+            const out = res && res.details && typeof res.details.output === 'string' ? res.details.output : '';
+            if (res && res.code && String(res.code).toUpperCase() !== 'SUCCESS') text = res.message || 'The Zoho function returned an error.';
+            else if (/^Error/.test(out)) text = out;
+            else if (/^Warning/.test(out)) text = out + ' Create again to fill in what is missing.';
+            else { ok = true; text = 'Created ' + payload.project_name + '.'; }
+        } catch (e) { text = 'Could not reach Zoho: ' + (e && e.message ? e.message : String(e)); }
+        busy = false;
+        btn.innerHTML = ok ? 'Created' : 'Create Service Project';
+        msg.className = 'ftr-msg ' + (ok ? 'ok' : 'bad');
+        msg.textContent = text;
+        if (ok) {
+            try { localStorage.removeItem(pendingKey()); } catch (e) {}
+            (existingProjects = existingProjects || []).push(payload.project_name);
+            btn.disabled = true;
+            setTimeout(() => { btn.innerHTML = 'Create Service Project'; refresh(); }, 2500);
+        } else btn.disabled = false;
+    });
+
+    // ---- Zoho: the deal, its contact, its projects, the roster, the tag colours ----
+    const addressFromDeal = (deal) => {
+        if (!deal) return '';
+        const explicit = deal.Site_Address || deal.Job_Address || deal.Address || '';
+        if (explicit) return String(explicit).trim();
+        if (!deal.Deal_Name) return '';
+        const streetish = /^\s*\d+[a-z]?\s+.*?(?:\b(?:st|street|ave|avenue|rd|road|dr|drive|way|wy|cres|crescent|cl|close|blvd|boulevard|pl|place|gate|green|grove|link|landing|bay|court|ct|terrace|tc|heights|hts|manor|park|pt|point|ridge|rise|row|square|sq|trail|tr|view|villas|common|circle|cir)\b|\b(?:NW|NE|SW|SE)\b)/i;
+        const segments = deal.Deal_Name.split(/[-|]/).map(t => t.trim()).filter(Boolean);
+        const street = segments.find(seg => streetish.test(seg));
+        if (street) return street;
+        const numbered = segments.find(seg => /^\s*\d+[a-z]?\s+\S/i.test(seg));
+        if (numbered) return numbered;
+        const loose = deal.Deal_Name.match(/\b\d+\s+[a-zA-Z0-9\s,]+?(?:NW|NE|SW|SE|Calgary|Airdrie|Okotoks|Cochrane)\b/i);
+        if (loose) return loose[0].trim();
+        return deal.Deal_Name.trim();
+    };
+    const parse = (r) => { const m = r && r.details && r.details.statusMessage; return typeof m === 'string' ? JSON.parse(m || '{}') : (m || {}); };
+    // The projects already on this Deal, for the SERVICE 2 name. The SDK related list first, the
+    // CRM REST call through the zcrm connection second; if neither answers, Create stays off.
+    const readDealProjects = async () => {
+        try {
+            const r = await ZOHO.CRM.API.getRelatedRecords({ Entity: 'Deals', RecordID: dealId, RelatedList: 'Zoho_Projects' });
+            if (r && (Array.isArray(r.data) || r.status === 204)) return (r.data || []).map(x => x.name || '');
+        } catch (e) { console.warn('[service] related list read failed', e); }
+        try {
+            const r = await ZOHO.CRM.CONNECTION.invoke('zcrm', { url: 'https://www.zohoapis.com/crm/v2/Deals/' + dealId + '/Zoho_Projects', method: 'GET' });
+            const j = parse(r);
+            if (Array.isArray(j.data)) return j.data.map(x => x.name || '');
+            if (j && !Object.keys(j).length) return [];
+        } catch (e) { console.warn('[service] zcrm read failed', e); }
+        return null;
+    };
+    const boot = async (data) => {
+        dealId = (data && ((data.EntityId && data.EntityId[0]) || data.recordId)) || '';
+        try {
+            const r = await ZOHO.CRM.CONNECTION.invoke('zoho_projects_connection', { url: 'https://projectsapi.zoho.com/restapi/portal/ironwoodstairs/users/?range=100', method: 'GET' });
+            const j = parse(r);
+            if (Array.isArray(j.users)) users = j.users.filter(u => u && u.name && !hidden(u));
+        } catch (e) { console.warn('[service] roster', e); }
+        try {
+            const t = await ZOHO.CRM.CONNECTION.invoke('zoho_projects_connection', { url: 'https://projectsapi.zoho.com/api/v3/portal/743517335/tags?per_page=200&page=1', method: 'GET' });
+            const j = parse(t);
+            (j.tags || j.data || []).forEach(x => { if (x && x.name) tagColors[String(x.name).toLowerCase()] = x.color_class || ''; });
+        } catch (e) { console.warn('[service] tags', e); }
+        if (dealId) {
+            try {
+                const d = await ZOHO.CRM.API.getRecord({ Entity: 'Deals', RecordID: dealId });
+                const dr = d && d.data && d.data[0];
+                if (dr) {
+                    dealName = dr.Deal_Name || '';
+                    const a = addressFromDeal(dr);
+                    // The resolver falls back to the whole deal name; that is not an address.
+                    if (!$('siteAddress').value && a && a !== String(dr.Deal_Name || '').trim()) $('siteAddress').value = a;
+                    const c = dr.Contact_Name;
+                    if (c && c.name && !$('contactName').value) $('contactName').value = c.name;
+                    if (c && c.id) {
+                        try {
+                            const cr = await ZOHO.CRM.API.getRecord({ Entity: 'Contacts', RecordID: c.id });
+                            const cd = cr && cr.data && cr.data[0];
+                            const phone = cd && (cd.Mobile || cd.Phone || '');
+                            if (phone && !$('contactPhone').value) $('contactPhone').value = phone;
+                        } catch (e) { console.warn('[service] contact', e); }
+                    }
+                }
+            } catch (e) { console.warn('[service] deal', e); }
+            existingProjects = await readDealProjects();
+            if (existingProjects === null) {
+                const m = $('ftrMsg');
+                m.dataset.result = '1'; m.className = 'ftr-msg bad';
+                m.textContent = 'Could not read the projects on this Deal. Reopen to try again.';
+            }
+        }
+        fillOwners();
+        refresh();
+    };
+    fillOwners();
+    refresh();
+    const start = () => {
+        if (typeof ZOHO === 'undefined') { $('ftrMsg').textContent = 'Open this from a Deal in Zoho CRM.'; return; }
+        ZOHO.embeddedApp.on('PageLoad', boot);
+        ZOHO.embeddedApp.init();
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<script>
+    // AUTO SCALE (as the Handoff app): a window bigger than 1600x950 scales the page up to 1.4x.
+    (function () {
+        const BASE_W = 1600, BASE_H = 950, MAX = 1.4;
+        let last = 0;
+        const fit = () => {
+            let z = Math.min(window.innerWidth / BASE_W, window.innerHeight / BASE_H);
+            z = Math.max(1, Math.min(MAX, z));
+            z = Math.round(z * 20) / 20;
+            if (z === last) return;
+            last = z;
+            document.body.style.zoom = z === 1 ? '' : String(z);
+        };
+        fit();
+        let t = null;
+        window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fit, 120); });
+    })();
+</script>
+</body>
+</html>

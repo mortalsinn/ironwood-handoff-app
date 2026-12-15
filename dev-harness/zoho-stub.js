@@ -25,10 +25,12 @@
         if (/\/tags/.test(req.url)) return ok({ details: { statusMessage: JSON.stringify({ tags: cfg.tags || [], page_info: { has_next_page: false } }) } });
         return ok({ details: { statusMessage: '{}' } }); } },
       API: {
-        getRecord: (o) => ok({ data: [deal] }),
+        // A Contact (the Service widget reads the on-site contact's phone): cfg.contact.
+        getRecord: (o) => ok({ data: [o && o.Entity === 'Contacts' ? (cfg.contact || { id: 'c1', Full_Name: 'Dana Fox', Phone: '403-555-0142' }) : deal] }),
         getAllRecords: () => ok({ data: [] }),
         searchRecord: () => ok({ data: [] }),
-        getRelatedRecords: () => ok({ data: [] }),
+        // The Deal's Zoho Projects related list: cfg.projects ([{ name }]) for the Service widget.
+        getRelatedRecords: (o) => ok({ data: o && o.RelatedList === 'Zoho_Projects' ? (cfg.projects || []) : [] }),
         insertRecord: (o) => { log.push(['insert', o]); return ok({ data: [{ code: 'SUCCESS', details: { id: 'n1' } }] }); },
         updateRecord: (o) => { log.push(['update', o]); return ok({ data: [{ code: 'SUCCESS' }] }); },
         deleteRecord: () => ok({ data: [{ code: 'SUCCESS' }] }),
