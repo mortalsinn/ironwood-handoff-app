@@ -24,6 +24,7 @@ Checks, automation and tooling. They change nothing customers see.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 9 | 2026-12-15 | Service check on a release branch | Improvement | dev-harness/service_check.js checks any copy of the Service page (SVCFILE), used to verify release/2026-12-15-service. | |
 | 1 | 2026-10-13 | Development workflow | Improvement | This project now runs on the same safety template as RibitOS: every change is listed here and posted to its Dev channel, nothing is saved without its line on this list, and going live is a Run button Jeff clicks. | 2e8273b3 |
 | 2 | 2026-10-13 | Development workflow | Improvement | Updates that change only notes and lists skip the test run before uploading; code changes are still fully tested. | 82a092d4 |
 | 3 | 2026-11-18 | Development workflow | Improvement | First automated tests: the install date scheduler (tests/scheduler.test.js, 12 checks) runs before every upload. | d8fe673e |

@@ -6,7 +6,7 @@ const h = require('./harness');
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execFileSync } = require('child_process');
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-const FILE = path.join(__dirname, '..', 'service.html');
+const FILE = process.env.SVCFILE || path.join(__dirname, '..', 'service.html');
 const DEAL = { id: '9001', Deal_Name: 'Test Customer - RAIL - 12 Test St SW', Stage: 'Closed Won', Owner: { name: 'Sam Sales', email: 'sam@example.test' },
   Account_Name: { name: 'Test Customer' }, Contact_Name: { name: 'Dana Fox', id: 'c1' } };
 let bad = 0;
