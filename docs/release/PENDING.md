@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 94 | 2026-12-15 | Service form: schedule fix, notes, product details, Reset (widget + CRM fields) | Fix | Jeff's test: 4 h of work on Wed Dec 30 showed as 9 days. Perform Service Work now runs its own hours from the opening of the service date (a weekend or holiday: the working day before, said on screen); Order/Manufacture Materials runs from today to the day before; Follow Up and the invoice come after. A date in the past stops Create. Each product picked opens a details box (material, style, finish); Reported by, Likely cause and Billing open a notes box with an example for the answer picked. Saved to new Service Request fields Product Details, Caller Details, Cause Details and Billing Notes (created by API), the description and the Status post, and printed. New Reset button (asks first) clears the form and refills it from the Deal. Print still fits one letter page; the footer stacks on a phone. New harness dev-harness/service_full.js clicks through every function at the pop-up size. | |
 
 ## Workflow (no change to the live product)
 

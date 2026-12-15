@@ -1,0 +1,178 @@
+// Every function of the Service form, clicked through as a person would, in the Deal pop-up size (740 x 640).
+// Answers, boxes that open, owners, the schedule (Jeff's 4 h case), Create, the Created lock, SERVICE 2,
+// Reset, Print on one letter page, and no page errors. node dev-harness/service_full.js
+const h = require('./harness');
+const fs = require('fs'), path = require('path'), os = require('os');
+const { execFileSync } = require('child_process');
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const FILE = process.env.SVCFILE || path.join(__dirname, '..', 'service.html');
+const DEAL = { id: '9001', Deal_Name: 'Madison Vercammen - STAIR & RAIL - 12 Test St SW', Stage: 'Closed Won', Owner: { name: 'Sam Sales', email: 'sam@example.test', id: 'u9' },
+  Account_Name: { name: 'Madison Vercammen', id: 'a1' }, Contact_Name: { name: 'Madison Vercammen', id: 'c1' } };
+const NOW = Date.UTC(2026, 11, 15, 18, 0);
+let bad = 0;
+const check = (ok, msg) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + msg); };
+const click = (page, n, v) => page.evaluate((n, v) => { const i = document.querySelector('input[name="' + n + '"][value="' + v + '"]'); i.click(); }, n, v);
+const type = (page, id, v) => page.evaluate((id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, id, v);
+const shown = (page, id) => page.evaluate((id) => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden') && e.getClientRects().length > 0; }, id);
+const owner = (page, id) => page.evaluate((id) => { const s = document.getElementById(id); return s.options[s.selectedIndex] ? s.options[s.selectedIndex].text : ''; }, id);
+const pickDate = async (page, id, iso) => {
+  await page.evaluate((id) => document.querySelector('.date-wrap[data-date="' + id + '"] .pref-btn').click(), id);
+  for (let i = 0; i < 24; i++) {
+    const done = await page.evaluate((id, iso) => {
+      const cal = document.querySelector('.date-wrap[data-date="' + id + '"] .pref-cal');
+      const b = cal.querySelector('[data-day="' + iso + '"]');
+      if (b) { b.click(); return true; }
+      const first = cal.querySelector('[data-day]').getAttribute('data-day');
+      cal.querySelector('[data-nav="' + (iso < first ? -1 : 1) + '"]').click();
+      return false;
+    }, id, iso);
+    if (done) break;
+  }
+  await sleep(150);
+};
+const planRows = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#planTasks .plan-task')).map(r => ({
+  name: r.querySelector('.pt-name').textContent, len: r.querySelector('.pt-len').textContent, when: r.querySelector('.pt-when').textContent })));
+const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ftrMsg').textContent, off: document.getElementById('createBtn').disabled, btn: document.getElementById('createBtn').textContent.trim() }));
+
+(async () => {
+  const { browser, page, logs } = await h.open({ file: FILE, width: 740, height: 640, nowMs: NOW, stub: { dealId: '9001', deal: DEAL } });
+  await sleep(700);
+
+  // Filled from the Deal
+  const pre = await page.evaluate(() => ['contactName', 'contactPhone', 'siteAddress', 'reported'].map(id => document.getElementById(id).value));
+  check(pre[0] === 'Madison Vercammen' && pre[2] === '12 Test St SW' && pre[3] === '2026-12-15', 'filled from the Deal: ' + pre.join(' | '));
+
+  // Required list and Create off
+  let ft = await footer(page);
+  check(ft.off && /Reported by/.test(ft.msg) && /What needs doing/.test(ft.msg) && /Preferred service date/.test(ft.msg), 'Create off, required list: ' + ft.msg);
+
+  // Notes boxes open under Reported by, Likely cause and Billing, with an example for the answer picked
+  for (const [n, v, box, hintRe] of [['reportedBy', 'Builder', 'reportedByNotesBox', /caller/i], ['cause', 'Wear', 'causeNotesBox', /worn/i], ['billing', 'Charge', 'billingNotesBox', /PO number/]]) {
+    check(!(await shown(page, box)), n + ' notes hidden before a choice');
+    await click(page, n, v); await sleep(100);
+    const ph = await page.evaluate((b) => document.querySelector('#' + b + ' input').placeholder, box);
+    check(await shown(page, box) && hintRe.test(ph), n + ' notes open with an example: "' + ph + '"');
+  }
+  await click(page, 'cause', 'Other trades'); await sleep(80);
+  check(/Drywaller/.test(await page.evaluate(() => document.getElementById('causeNotes').placeholder)), 'cause example follows the answer');
+  await type(page, 'reportedByNotes', 'Sam, Brookfield site super, 403-555-0100');
+  await type(page, 'causeNotes', 'Drywaller dented two spindles');
+  await type(page, 'billingNotes', 'PO 4471');
+
+  // Product: a details box for each product picked, closed again when unpicked
+  await click(page, 'product', 'Wood railing'); await click(page, 'product', 'Stairs'); await sleep(100);
+  const prodBoxes = await page.evaluate(() => Array.from(document.querySelectorAll('.prod-box')).filter(b => !b.classList.contains('hidden')).map(b => b.getAttribute('data-prod')));
+  check(JSON.stringify(prodBoxes) === '["Wood railing","Stairs"]', 'product boxes open for the products picked: ' + prodBoxes.join(', '));
+  await page.evaluate(() => { const set = (v, t) => { const i = document.querySelector('.prod-det[data-prod="' + v + '"]'); i.value = t; i.dispatchEvent(new Event('input', { bubbles: true })); };
+    set('Wood railing', 'Oak handrail, 1-1/4" square spindles'); set('Stairs', 'Oak treads, open stringer'); });
+  check(await owner(page, 'ownService') === 'Joel Brandt', 'mixed products: service owner Joel');
+  await click(page, 'product', 'Wood railing'); await sleep(80);
+  check(await owner(page, 'ownService') === 'Thomas Reid', 'stairs only: service owner Tom');
+  await click(page, 'product', 'Stairs'); await click(page, 'product', 'Metal railing'); await sleep(80);
+  check(await owner(page, 'ownService') === 'Jeffery Chan', 'metal only: service owner Jeffery');
+  await click(page, 'product', 'Metal railing'); await click(page, 'product', 'Wood railing'); await click(page, 'product', 'Stairs'); await sleep(80);
+
+  // Other boxes
+  await click(page, 'area', 'Other'); await sleep(80);
+  check(await shown(page, 'areaOtherBox'), 'Area: Other opens its box');
+  await type(page, 'areaOther', 'Loft landing');
+
+  // Materials
+  check(!(await shown(page, 'matBox')), 'materials box closed on No (the default)');
+  await click(page, 'materials', 'Yes'); await sleep(80);
+  check(await shown(page, 'matBox'), 'materials box opens on Yes');
+  await type(page, 'materialList', '2 oak spindles'); await click(page, 'materialFrom', 'Wood shop');
+
+  // Labour checks
+  await type(page, 'crew', '1.5'); await type(page, 'hours', '0.1'); await sleep(80);
+  const errs = await page.evaluate(() => [document.getElementById('crewErr').textContent, document.getElementById('hoursErr').textContent]);
+  check(/whole number/.test(errs[0]) && /quarter hours/.test(errs[1]), 'crew and hours checked under each field');
+  await type(page, 'crew', '1'); await type(page, 'hours', '4');
+  await type(page, 'work', 'Two spindles dented on the upper landing. Replace and stain to match.');
+
+  // Jeff's case: 4 h on Wed Dec 30
+  await pickDate(page, 'svcDate', '2026-12-30');
+  let rows = await planRows(page);
+  const work = rows.find(r => /Perform Service Work/.test(r.name));
+  check(work && work.len === '4 h' && /Wed, Dec 30, 8:00 AM to Wed, Dec 30, 12:00 PM/.test(work.when), 'Perform Service Work is 4 h on Dec 30: ' + (work && work.len + ' ' + work.when));
+  check(rows.every(r => !/days/.test(r.len) || /Materials/.test(r.name)), 'no task stretched to days except the materials lead time: ' + rows.map(r => r.name + ' ' + r.len).join(' | '));
+  check(JSON.stringify(rows.map(r => r.name.replace(/ \(.*/, ''))) === '["Order/Manufacture Materials","Perform Service Work","Follow Up with Customer","Send Final Invoice"]', 'tasks: ' + rows.map(r => r.name).join(' | '));
+  const fit = await page.evaluate(() => document.getElementById('planFit').textContent);
+  check(/Perform Service Work: Wed, Dec 30, 8:00 AM to 12:00 PM/.test(fit), 'plan states the service time: ' + fit);
+
+  // A weekend date says so
+  await pickDate(page, 'svcDate', '2026-12-19');
+  check(/Sat, Dec 19 is a weekend/.test(await page.evaluate(() => document.getElementById('planFit').textContent)), 'weekend date explained');
+  await pickDate(page, 'svcDate', '2026-12-30');
+
+  ft = await footer(page);
+  check(!ft.off && ft.msg === '', 'Create on once everything is answered' + (ft.msg ? ': ' + ft.msg : ''));
+
+  // Overlaps at the pop-up size
+  const overl = await page.evaluate(() => { const els = Array.from(document.querySelectorAll('#svcForm .choice, #svcForm input:not([type=hidden]):not([type=radio]):not([type=checkbox]), #svcForm textarea, #svcForm select')).filter(e => e.getClientRects().length);
+    let n = 0; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const a = els[i].getBoundingClientRect(), b = els[j].getBoundingClientRect();
+      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) n++; } return n; });
+  check(overl === 0, 'no controls overlap at 740 x 640 (' + overl + ')');
+  check(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'no sideways scroll');
+
+  // Print: one letter page with the notes
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'svcfull-'));
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  await page.emulateMediaType('print');
+  const pdf = path.join(tmp, 'print.pdf');
+  await page.pdf({ path: pdf, format: 'letter', printBackground: true, preferCSSPageSize: true });
+  const pages = execFileSync('pdfinfo', [pdf]).toString().match(/Pages:\s+(\d+)/)[1];
+  const txt = execFileSync('pdftotext', [pdf, '-']).toString();
+  check(pages === '1', 'Print fits one letter page (' + pages + ')');
+  check(/PO 4471/.test(txt) && /Drywaller dented/.test(txt) && /Oak treads, open stringer/.test(txt) && /Loft landing/.test(txt), 'Print carries the notes and product details');
+  await page.emulateMediaType('screen');
+  if (process.env.SHOTS) fs.copyFileSync(pdf, path.join(process.env.SHOTS, 'service-print.pdf'));
+
+  // Create
+  await page.evaluate(() => { window.__LAST_PAYLOAD = null; document.getElementById('createBtn').click(); });
+  await sleep(1500);
+  const res = await page.evaluate(() => ({ p: window.__LAST_PAYLOAD, rec: window.__LAST_RECORD, msg: document.getElementById('ftrMsg').textContent, btn: document.getElementById('createBtn').textContent.trim(), off: document.getElementById('createBtn').disabled }));
+  const p = res.p || {}, rec = res.rec || {};
+  check(p.project_name === 'SERVICE - Madison Vercammen - STAIR & RAIL - 12 Test St SW', 'project name ' + p.project_name);
+  check(p.project_group === 'Service' && p.job_address === '12 Test St SW', 'Service group and site address sent');
+  const pw = (p.ordered_tasks || []).find(t => /Perform Service Work/.test(t.name)) || {};
+  check(pw.start_date === '12-30-2026' && pw.end_date === '12-30-2026' && pw.start_time === '08:00' && pw.end_time === '12:00', 'Zoho task: Perform Service Work Dec 30 8:00 AM to 12:00 PM (' + [pw.start_date, pw.start_time, pw.end_date, pw.end_time].join(' ') + ')');
+  check(Math.abs((pw.days || 0) - 4 / 9) < 0.01, 'Zoho task length 4 h (' + pw.days + ' days)');
+  check(p.project_owner === '1003' && (p.ordered_tasks || []).filter(t => !/Invoice/.test(t.name)).every(t => t.person_responsible === '1003'), 'Joel owns the project and the service tasks');
+  check(((p.ordered_tasks || []).find(t => /Invoice/.test(t.name)) || {}).person_responsible === '1004', 'Jeffery owns the invoice');
+  check(/Product: Wood railing \(Oak handrail, 1-1\/4" square spindles\), Stairs \(Oak treads, open stringer\)/.test(p.project_description || ''), 'description: product details');
+  check(/Reported by: Builder \(Sam, Brookfield site super, 403-555-0100\)/.test(p.project_description || '') && /Likely cause: Other trades \(Drywaller dented two spindles\)/.test(p.project_description || '') && /Billing\nCharge\nPO 4471/.test(p.project_description || ''), 'description: caller, cause and billing notes');
+  check(rec.Caller_Details === 'Sam, Brookfield site super, 403-555-0100' && rec.Cause_Details === 'Drywaller dented two spindles' && rec.Billing_Notes === 'PO 4471'
+    && /Wood railing: Oak handrail/.test(rec.Product_Details || '') && rec.Other_Details === 'Area: Loft landing' && rec.Preferred_Date === '2026-12-30' && rec.Estimated_Hours === 4, 'Service Request record: every note and detail field');
+  check(/Project created/.test(res.msg) && res.off && /Created/.test(res.btn), 'Created shown, button locked');
+
+  // Created lock holds until an answer changes, then SERVICE 2
+  await pickDate(page, 'svcDate', '2026-12-30'); await sleep(100);
+  check((await footer(page)).off, 'same date picked again: still locked');
+  await type(page, 'specs', 'Bring touch-up kit'); await sleep(120);
+  const nm = await page.evaluate(() => document.getElementById('planName').textContent);
+  check(!(await footer(page)).off && /^SERVICE 2 - /.test(nm), 'an answer changed: Create again, next name ' + nm);
+
+  // Reset: Cancel keeps everything; Reset clears and refills from the Deal
+  await page.evaluate(() => document.getElementById('resetBtn').click()); await sleep(100);
+  check(await page.evaluate(() => !!document.querySelector('.cfm-wrap')), 'Reset asks first');
+  await page.evaluate(() => document.querySelector('.cfm [data-a="no"]').click()); await sleep(100);
+  check(await page.evaluate(() => document.getElementById('work').value.length > 0), 'Cancel keeps the answers');
+  await page.evaluate(() => document.getElementById('resetBtn').click()); await sleep(100);
+  await page.evaluate(() => document.querySelector('.cfm [data-a="yes"]').click()); await sleep(200);
+  const after = await page.evaluate(() => ({ work: document.getElementById('work').value, picked: document.querySelectorAll('#svcForm input:checked').length,
+    vals: Array.from(document.querySelectorAll('#svcForm input:checked')).map(i => i.name + '=' + i.value), site: document.getElementById('siteAddress').value,
+    contact: document.getElementById('contactName').value, date: document.getElementById('svcDate').value, reported: document.getElementById('reported').value,
+    boxes: Array.from(document.querySelectorAll('.other-box')).filter(b => !b.classList.contains('hidden')).length, mat: !document.getElementById('matBox').classList.contains('hidden') }));
+  check(after.work === '' && after.date === '' && after.boxes === 0 && !after.mat, 'Reset clears answers, dates and boxes');
+  check(JSON.stringify(after.vals.sort()) === JSON.stringify(['materials=No', 'type=Repair', 'urgency=Normal']), 'Reset puts the defaults back: ' + after.vals.join(', '));
+  check(after.site === '12 Test St SW' && after.contact === 'Madison Vercammen' && after.reported === '2026-12-15', 'Reset refills from the Deal');
+  ft = await footer(page);
+  check(ft.off && /Reported by/.test(ft.msg), 'after Reset, Create off again: ' + ft.msg);
+
+  const errsPage = logs.filter(l => /PAGEERROR|Uncaught/i.test(l));
+  check(errsPage.length === 0, 'no page errors' + (errsPage.length ? ': ' + errsPage.join(' | ') : ''));
+  await browser.close();
+  console.log(bad ? bad + ' failed' : 'all passed');
+  process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

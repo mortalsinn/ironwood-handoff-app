@@ -143,6 +143,7 @@
         .btn-primary.done, .btn-primary.done:disabled { opacity: 1; background: var(--c-ok); cursor: default; }
         .btn-primary.done svg { width: 14px; height: 14px; }
         .ftr-actions { flex: none; display: flex; align-items: center; gap: 8px; }
+        @media (max-width: 600px) { .app-ftr { flex-wrap: wrap; } .ftr-msg { flex: 1 1 100%; } .ftr-msg:empty { display: none; } .ftr-actions { margin-left: auto; } }
         .btn-secondary { height: 36px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--c-text); background: var(--c-bg);
             border: 1px solid var(--c-line-2); cursor: pointer; }
         .btn-secondary:hover { background: var(--c-raised); }
@@ -151,28 +152,32 @@
         /* Print: one US letter page, the answers filled in; every choice is listed with a box, so a
            blank sheet can be filled by hand. */
         #printSheet { display: none; }
-        @page { size: letter; margin: 0.45in; }
+        @page { size: letter; margin: 0.4in; }
         @media print {
             html, body { height: auto; background: #fff; }
             #appContainer { display: none !important; }
-            #printSheet { display: block; color: #000; font-size: 10pt; line-height: 1.35; }
-            .ps-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5pt solid #000; padding-bottom: 4pt; margin-bottom: 6pt; }
+            #printSheet { display: block; color: #000; font-size: 9pt; line-height: 1.25; }
+            .ps-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5pt solid #000; padding-bottom: 3pt; margin-bottom: 4pt; }
             .ps-title { font-size: 14pt; font-weight: 700; }
             .ps-sub { font-size: 9pt; }
-            .ps-sec { margin: 7pt 0 2pt; font-size: 8.5pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border-bottom: .5pt solid #888; padding-bottom: 1pt; }
+            .ps-sec { margin: 5pt 0 1pt; font-size: 8.5pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border-bottom: .5pt solid #888; padding-bottom: 1pt; }
             .ps-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14pt; }
-            .ps-f { display: flex; gap: 6pt; align-items: baseline; padding: 2.5pt 0; break-inside: avoid; }
+            .ps-f { display: flex; gap: 6pt; align-items: baseline; padding: 1.6pt 0; break-inside: avoid; }
             .ps-f.wide { grid-column: 1 / -1; }
-            .ps-l { flex: none; width: 92pt; font-weight: 600; }
+            .ps-l { flex: none; width: 104pt; font-weight: 600; }
             .ps-v { flex: 1; min-height: 11pt; border-bottom: .5pt solid #999; white-space: pre-wrap; }
-            .ps-box { flex: 1; min-height: 30pt; border: .5pt solid #999; padding: 2pt 4pt; white-space: pre-wrap; }
+            .ps-box { flex: 1; min-height: 24pt; border: .5pt solid #999; padding: 2pt 4pt; white-space: pre-wrap; }
             .ps-opts { flex: 1; display: flex; flex-wrap: wrap; gap: 2pt 10pt; }
             .ps-cb { position: relative; display: inline-block; width: 8pt; height: 8pt; border: .75pt solid #000; margin-right: 3pt; vertical-align: -1pt; }
             .ps-cb.on::after { content: ""; position: absolute; left: 2.3pt; top: .2pt; width: 2.4pt; height: 5pt; border: solid #000; border-width: 0 1.2pt 1.2pt 0; transform: rotate(45deg); }
-            .ps-box.tall { min-height: 56pt; }
+            .ps-box.tall { min-height: 44pt; }
             .ps-line { display: inline-block; width: 70pt; border-bottom: .5pt solid #999; margin-left: 3pt; }
             .ps-foot { margin-top: 8pt; font-size: 8pt; color: #444; }
         }
+        .cfm-wrap { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(15,23,42,.35); }
+        .cfm { width: min(360px, calc(100vw - 32px)); padding: 18px; border-radius: 10px; background: var(--c-bg); box-shadow: var(--c-shadow); }
+        .cfm-text { margin: 0 0 16px; font-size: 14px; font-weight: 600; }
+        .cfm-actions { display: flex; justify-content: flex-end; gap: 8px; }
         .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; animation: spin .8s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
     </style>
@@ -221,7 +226,7 @@
                 </div>
                 <div class="q">
                     <p class="q-title">Product
-                        <span class="info" tabindex="0" role="button" aria-label="About Product"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Select every product the service involves.</span></span>
+                        <span class="info" tabindex="0" role="button" aria-label="About Product"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Select every product the service involves, then describe each one: material, style and finish.</span></span>
                     </p>
                     <div class="choices" data-choices="product" data-multi="1" data-values="Wood railing|Metal railing|Glass railing|Stairs|Wall rail|Other"></div>
                 </div>
@@ -310,6 +315,7 @@
     <footer class="app-ftr">
         <span id="ftrMsg" class="ftr-msg" aria-live="polite"></span>
         <div class="ftr-actions">
+            <button type="button" id="resetBtn" class="btn-secondary" title="Clear every answer and start again">Reset</button>
             <button type="button" id="printBtn" class="btn-secondary" title="Print the service request on one letter page">Print</button>
             <button type="button" id="createBtn" class="btn-primary" disabled>Create Service Project</button>
         </div>
@@ -1095,14 +1101,15 @@
                 const line = (label, v) => t(v) ? label + ': ' + t(v) : '';
                 const block = (label, v) => t(v) ? label + ':\n' + t(v) : '';
                 const o = (key, v) => ServicePlan.withOther(f, key, v);
-                sec('Request', [line('Reported by', o('reportedBy', f.reportedBy)), line('Date reported', f.reportedLabel), line('Urgency', f.urgency)]);
+                const n = (key, v) => ServicePlan.withNotes(f, key, v);
+                sec('Request', [line('Reported by', n('reportedBy', f.reportedBy)), line('Date reported', f.reportedLabel), line('Urgency', f.urgency)]);
                 sec('Contact & Site', [line('Contact', [t(f.contactName), t(f.contactPhone)].filter(Boolean).join(', ')),
                                        line('Site', f.site), block('Access', f.access)]);
                 sec('What & Where', [line('Area', [t(o('area', f.area)), t(f.location)].filter(Boolean).join(', ')),
-                                     line('Product', (f.product || []).map(v => o('product', v)).join(', ')), line('Original install', f.origInstallLabel)]);
-                sec('Service', [line('Type', o('type', f.type)), block('What needs doing', f.work), line('Likely cause', o('cause', f.cause)),
+                                     line('Product', (f.product || []).map(v => (f.productDetails || {})[v] ? v + ' (' + f.productDetails[v] + ')' : o('product', v)).join(', ')), line('Original install', f.origInstallLabel)]);
+                sec('Service', [line('Type', o('type', f.type)), block('What needs doing', f.work), line('Likely cause', n('cause', f.cause)),
                                 line('Preferred date', f.dateLabel)]);
-                sec('Billing', [t(f.billing)]);
+                sec('Billing', [t(f.billing), t((f.notes || {}).billing)]);
                 sec('Materials', f.materials === 'Yes'
                     ? ['From the ' + (f.materialFrom === 'Supplier' ? 'supplier' : t(f.materialFrom).toLowerCase()), t(f.materialList)]
                     : ['None (labour only)']);
@@ -1132,6 +1139,8 @@
                 if (parseFloat(f.hours) > 0) r.Estimated_Hours = parseFloat(f.hours);
                 put('Shop_Instructions', f.specs); put('Preferred_Date', ctx.dateIso);
                 put('Other_Details', ServicePlan.otherDetails(f));
+                Object.keys(ServicePlan.NOTES).forEach(k => { if (f[k]) put(ServicePlan.NOTES[k], (f.notes || {})[k]); });
+                put('Product_Details', Object.keys(f.productDetails || {}).map(k => k + ': ' + f.productDetails[k]).join('\n'));
                 return r;
             },
             // Who owns the service, by product: Tom all stairs, Jeffery all metal (Metalcraft), Joel every
@@ -1142,9 +1151,65 @@
                 const who = set.length === 1 ? set[0] : 'joel';
                 return { tom: ['thomas', 'tom'], jeffery: ['jeffery', 'jeffrey'], joel: ['joel'] }[who];
             },
+            // When each task runs, on the working calendar (S = the Handoff scheduler, minutes of local time).
+            //   Order/Manufacture Materials: from now to the close of the working day before the service.
+            //   Perform Service Work: the estimated hours, from the opening of the service date (a weekend
+            //   or holiday: the working day before). It never stretches to fill time.
+            //   Follow Up with Customer, Send Final Invoice: after the work, at their own length.
+            // fit: ['ok'|'warn'|'bad', message]. 'bad' (a date in the past) stops Create.
+            when: (f, rows, nowMs, S) => {
+                const now = S.wallNow(nowMs);
+                const startNow = S.nextWorkStart(Math.ceil(now / 15) * 15);
+                const today = Math.floor(now / 1440);
+                const dayText = (m) => S.fmt.day(m);
+                let fit = '', dayStart = null;
+                if (f.date) {
+                    const d = S.dayOfIso(f.date);
+                    if (d == null || d < today) fit = ['bad', 'The preferred service date has passed. Pick a date from today on.'];
+                    else if (S.isWorkDayIso(f.date)) dayStart = S.nextWorkStart(d * 1440);
+                    else {
+                        dayStart = S.nextWorkStart(Math.floor(S.prevWorkEnd(d * 1440) / 1440) * 1440);
+                        const why = S.holidayOfIso(f.date) || 'a weekend';
+                        fit = ['warn', dayText(d * 1440) + ' is ' + why + '. Perform Service Work is on ' + dayText(dayStart) + '.'];
+                    }
+                }
+                let cur = startNow;
+                const times = rows.map(r => {
+                    let s0, e0, kept = 0;
+                    if (r.name === 'Order/Manufacture Materials') {
+                        s0 = cur;
+                        if (dayStart != null && dayStart > s0) {
+                            e0 = S.prevWorkEnd(dayStart);
+                            if (e0 <= s0) e0 = s0;
+                            const have = S.workBetween(s0, e0), planned = r.amount * (S.config.plannedHoursPerDay || 9) * 60;
+                            if (have < planned && (!fit || fit[0] === 'ok')) fit = ['warn', 'Order/Manufacture Materials has ' + (have ? S.fmt.duration(have) : 'no time') + ' before the service date (' + r.amount + ' days planned).'];
+                        } else { e0 = S.advanceDays(s0, r.amount); kept = r.amount; }
+                    } else if (r.name === 'Perform Service Work') {
+                        s0 = dayStart != null ? Math.max(dayStart, cur) : cur;
+                        s0 = S.nextWorkStart(s0);
+                        e0 = S.advance(s0, Math.round(r.amount * 60));
+                        if (dayStart != null && Math.floor(s0 / 1440) !== Math.floor(dayStart / 1440) && (!fit || fit[0] === 'ok'))
+                            fit = ['warn', 'Perform Service Work starts ' + S.fmt.dayTime(s0) + '.'];
+                    } else {
+                        s0 = S.nextWorkStart(cur);
+                        if (r.unit === 'days') { e0 = S.advanceDays(s0, r.amount); kept = r.amount; } else e0 = S.advance(s0, Math.round(r.amount * 60));
+                    }
+                    cur = e0;
+                    return { start: s0, end: e0, minutes: S.workBetween(s0, e0), keptDays: kept };
+                });
+                const wi = rows.findIndex(r => r.name === 'Perform Service Work');
+                if (f.date && !fit && wi !== -1) fit = ['ok', 'Perform Service Work: ' + S.fmt.dayTime(times[wi].start) + ' to ' + S.fmt.time(times[wi].end) + '.'];
+                return { times: times, fit: fit };
+            },
             // "Other" answers carry what was typed: "Other (Loft landing)". The keys are the choice groups.
-            OTHER: { reportedBy: 'Other trade', area: 'Other', product: 'Other', type: 'Other', cause: 'Other trades' },
-            OTHER_LABELS: { reportedBy: 'Reported by', area: 'Area', product: 'Product', type: 'Service type', cause: 'Likely cause' },
+            OTHER: { area: 'Other', product: 'Other', type: 'Other' },
+            OTHER_LABELS: { area: 'Area', product: 'Product', type: 'Service type' },
+            // Notes typed under a choice (Jeff, Dec 15 2026): the record field each one is saved to.
+            NOTES: { reportedBy: 'Caller_Details', cause: 'Cause_Details', billing: 'Billing_Notes' },
+            withNotes: (f, key, v) => {
+                const typed = String((f.notes || {})[key] || '').trim();
+                return typed && v ? v + ' (' + typed + ')' : v;
+            },
             withOther: (f, key, v) => {
                 const typed = String((f.other || {})[key] || '').trim();
                 return typed && v === ServicePlan.OTHER[key] ? v + ' (' + typed + ')' : v;
@@ -1154,7 +1219,7 @@
                 .map(k => String((f.other || {})[k] || '').trim() ? ServicePlan.OTHER_LABELS[k] + ': ' + String(f.other[k]).trim() : '')
                 .filter(Boolean).join('\n'),
             // The short meta line of the "Service request" Status post.
-            requestMeta: (f) => [f.reportedBy ? 'Reported by ' + ServicePlan.withOther(f, 'reportedBy', f.reportedBy) : '', f.reportedLabel || '', f.urgency === 'Urgent' ? 'Urgent' : '']
+            requestMeta: (f) => [f.reportedBy ? 'Reported by ' + ServicePlan.withNotes(f, 'reportedBy', f.reportedBy) : '', f.reportedLabel || '', f.urgency === 'Urgent' ? 'Urgent' : '']
                 .filter(Boolean).join(', '),
             // What is still needed before Create, in form order.
             missing: (f) => {
@@ -1183,6 +1248,21 @@
     let existingProjects = null;          // names of the projects on this Deal; null until read
     let tagColors = {};                   // portal tag colours by lower-case name
     let busy = false;
+    const prefill = { contactName: '', contactPhone: '', site: '' };   // what the Deal filled in
+    const fillFromDeal = () => { $('contactName').value = prefill.contactName; $('contactPhone').value = prefill.contactPhone; $('siteAddress').value = prefill.site; };
+    // A yes/no question inside the page (the CRM pop-up blocks the browser's own confirm box).
+    const confirmBox = (text, yesLabel) => new Promise(done => {
+        const wrap = document.createElement('div');
+        wrap.className = 'cfm-wrap';
+        wrap.innerHTML = '<div class="cfm" role="dialog" aria-modal="true" aria-label="' + esc(text) + '"><p class="cfm-text">' + esc(text) + '</p>'
+            + '<div class="cfm-actions"><button type="button" class="btn-secondary" data-a="no">Cancel</button><button type="button" class="btn-primary" data-a="yes">' + esc(yesLabel) + '</button></div></div>';
+        document.body.appendChild(wrap);
+        const close = (v) => { wrap.remove(); document.removeEventListener('keydown', onKey); done(v); };
+        const onKey = (e) => { if (e.key === 'Escape') close(false); };
+        document.addEventListener('keydown', onKey);
+        wrap.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) close(b.dataset.a === 'yes'); else if (e.target === wrap) close(false); });
+        wrap.querySelector('[data-a="no"]').focus();
+    });
     let doneLock = null;                  // after a create: { snap, name } until an answer changes
     let projectsFailed = false;           // the Deal's projects could not be read
     let booted = false;                   // Zoho has said which Deal this is (or that there is none)
@@ -1203,19 +1283,49 @@
     });
 
     // ---- Choice groups: radios, or checkboxes for data-multi ----
+    const PRODUCT_HINTS = { 'Wood railing': 'Oak handrail, 1-1/4" square spindles, natural stain', 'Metal railing': 'Black powder-coated picket railing, rear deck',
+                            'Glass railing': 'Frameless 1/2" tempered glass, top cap', 'Stairs': 'Oak treads and risers, open stringer',
+                            'Wall rail': 'Oak wall rail, black brackets' };
+    // Notes under a choice: the label, and an example for each answer.
+    const NOTES_UI = {
+        reportedBy: { label: 'Caller details', hint: { '': 'Name, company and phone of the caller' } },
+        cause: { label: 'Cause details', hint: { 'Workmanship': 'Spindle not glued at the shoe', 'Material defect': 'Crack along the grain in the tread',
+                 'Customer damage': 'Moving company hit the newel post', 'Other trades': 'Drywaller dented the spindles',
+                 'Wear': 'Finish worn on the handrail', 'Unknown': 'What was found on site' } },
+        billing: { label: 'Billing notes', hint: { 'Charge': 'PO number, who pays, price quoted', 'No charge': 'Reason, and who approved it' } }
+    };
     const GROUP_LABELS = { reportedBy: 'Reported by', urgency: 'Urgency', area: 'Area', product: 'Product', type: 'Service type', cause: 'Likely cause',
                            billing: 'Billing', materials: 'Materials needed', materialFrom: 'Source' };
     document.querySelectorAll('[data-choices]').forEach(g => {
         const name = g.getAttribute('data-choices'), multi = g.hasAttribute('data-multi'), def = g.getAttribute('data-default');
         g.setAttribute('role', multi ? 'group' : 'radiogroup');
         if (GROUP_LABELS[name]) g.setAttribute('aria-label', GROUP_LABELS[name]);
-        const otherLabel = { reportedBy: 'Which trade', area: 'Other area', product: 'Other product', type: 'Other service type', cause: 'Which trade' }[name];
+        const otherLabel = { area: 'Other area', product: 'Other product', type: 'Other service type' }[name];
+        if (NOTES_UI[name]) {
+            const box = document.createElement('div');
+            box.className = 'other-box notes-box hidden';
+            box.id = name + 'NotesBox';
+            box.innerHTML = '<p class="q-sub"><label for="' + name + 'Notes">' + NOTES_UI[name].label + '</label></p><input id="' + name + 'Notes" class="txt" type="text" maxlength="200">';
+            g.insertAdjacentElement('afterend', box);
+        }
         if (otherLabel && ServicePlan.OTHER[name]) {
             const box = document.createElement('div');
             box.className = 'other-box hidden';
             box.id = name + 'OtherBox';
             box.innerHTML = '<p class="q-sub"><label for="' + name + 'Other">' + otherLabel + '</label></p><input id="' + name + 'Other" class="txt" type="text" maxlength="120">';
             g.insertAdjacentElement('afterend', box);
+        }
+        if (name === 'product') {
+            const vals = g.getAttribute('data-values').split('|').filter(v => v !== ServicePlan.OTHER.product);
+            vals.slice().reverse().forEach(v => {
+                const i = vals.indexOf(v);
+                const box = document.createElement('div');
+                box.className = 'other-box prod-box hidden';
+                box.setAttribute('data-prod', v);
+                box.innerHTML = '<p class="q-sub"><label for="prodDet' + i + '">' + esc(v) + ' details</label></p>'
+                    + '<input id="prodDet' + i + '" class="txt prod-det" data-prod="' + esc(v) + '" type="text" maxlength="160" placeholder="' + esc(PRODUCT_HINTS[v] || '') + '">';
+                g.insertAdjacentElement('afterend', box);
+            });
         }
         g.innerHTML = g.getAttribute('data-values').split('|').map(v => '<label class="choice"><input type="' + (multi ? 'checkbox' : 'radio')
             + '" name="' + name + '" value="' + esc(v) + '"' + (v === def ? ' checked' : '') + '>' + esc(v) + '</label>').join('');
@@ -1339,8 +1449,27 @@
         billing: val('billing'), materials: val('materials') || 'No', materialList: $('materialList').value, materialFrom: val('materialFrom'),
         crew: $('crew').value, hours: $('hours').value, specs: $('specs').value,
         date: dates.svcDate.get(), dateLabel: dayLabel(dates.svcDate.get()),
-        other: otherTexts()
+        other: otherTexts(),
+        notes: noteTexts(),
+        productDetails: productDetails()
     });
+    function noteTexts() {
+        const out = {};
+        Object.keys(NOTES_UI).forEach(k => {
+            const box = $(k + 'Notes');
+            if (val(k) && box && box.value.trim()) out[k] = box.value.trim();
+        });
+        return out;
+    }
+    function productDetails() {
+        const out = {};
+        document.querySelectorAll('.prod-det').forEach(inp => {
+            const v = inp.getAttribute('data-prod');
+            const on = !!document.querySelector('input[name="product"][value="' + v + '"]:checked');
+            if (on && inp.value.trim()) out[v] = inp.value.trim();
+        });
+        return out;
+    }
     function otherTexts() {
         const out = {};
         Object.keys(ServicePlan.OTHER).forEach(k => {
@@ -1355,24 +1484,8 @@
     const plan = (nowMs) => {
         const f = readForm();
         const rows = ServicePlan.tasks(f);
-        const lane = rows.map(r => ({ hours: r.unit === 'hrs' ? r.amount : r.amount * HOURS_PER_DAY, days: r.unit === 'hrs' ? 0 : r.amount,
-                                      cat: r.cat || S.categoryOf(r.name) }));
-        let W = S.scheduleWindows({ lanes: [{ tasks: lane, startDate: '', endDate: f.date || '' }], nowMs: nowMs || Date.now() });
-        let res = W.lanes[0], fit = '';
-        if (f.date) {
-            if (['confirm', 'none', 'past', 'order'].indexOf(res.status) !== -1) {
-                fit = ['bad', res.status === 'past' ? 'The preferred date has passed. Tasks are scheduled from today at their planned lengths.' : 'Not enough working time before the preferred date. Tasks are scheduled from today at their planned lengths.'];
-                W = S.scheduleWindows({ lanes: [{ tasks: lane, startDate: '', endDate: '' }], nowMs: nowMs || Date.now() });
-                res = W.lanes[0];
-            } else fit = res.status === 'tight' ? ['warn', 'Tasks are shortened to fit the preferred date.'] : ['ok', 'Fits the preferred date.'];
-        }
-        const times = res.lanes[0].tasks;
-        if (f.date && fit[0] !== 'bad' && res.endsBeforeInstallDay) {
-            const wi = rows.findIndex(r => r.name === 'Perform Service Work');
-            const note = res.installDayNote || 'not a working day';
-            if (wi !== -1) fit = ['warn', dayLabel(f.date).replace(/, \d{4}$/, '') + ' is ' + (note === 'a weekend' || note === 'not a working day' ? note : note) + '. Perform Service Work ends ' + S.fmt.day(times[wi].end) + '.'];
-        }
-        return { f: f, rows: rows.map((r, i) => Object.assign({}, r, { t: times[i] })), fit: fit, mode: f.date && fit[0] !== 'bad' ? 'install_date' : 'planned' };
+        const w = ServicePlan.when(f, rows, nowMs || Date.now(), S);
+        return { f: f, rows: rows.map((r, i) => Object.assign({}, r, { t: w.times[i] })), fit: w.fit, mode: f.date && w.fit && w.fit[0] !== 'bad' ? 'install_date' : 'planned' };
     };
 
     // ---- Preview ----
@@ -1384,6 +1497,23 @@
     const checkLock = () => { if (doneLock && stateKey() !== doneLock.snap) { doneLock = null; delete $('ftrMsg').dataset.result; } };
     const refresh = () => {
         $('matBox').classList.toggle('hidden', val('materials') !== 'Yes');
+        Object.keys(NOTES_UI).forEach(k => {
+            const box = $(k + 'NotesBox');
+            if (!box) return;
+            const picked = val(k);
+            const was = !box.classList.contains('hidden');
+            box.classList.toggle('hidden', !picked);
+            const hint = NOTES_UI[k].hint[picked] || NOTES_UI[k].hint[''] || '';
+            $(k + 'Notes').setAttribute('placeholder', hint);
+            if (picked && !was && booted && document.activeElement && document.activeElement.name === k) $(k + 'Notes').focus();
+        });
+        document.querySelectorAll('.prod-box').forEach(box => {
+            const v = box.getAttribute('data-prod');
+            const on = !!document.querySelector('input[name="product"][value="' + v + '"]:checked');
+            const was = !box.classList.contains('hidden');
+            box.classList.toggle('hidden', !on);
+            if (on && !was && booted) box.querySelector('input').focus();
+        });
         Object.keys(ServicePlan.OTHER).forEach(k => {
             const box = $(k + 'OtherBox');
             if (!box) return;
@@ -1435,6 +1565,7 @@
         if (!dealId) reason = booted ? 'Open this from a Deal in Zoho CRM.' : 'Loading the Deal.';
         else if (existingProjects === null) { reason = projectsFailed ? READ_FAILED : "Loading the Deal's projects."; isBad = projectsFailed; }
         else if (!dealName) { reason = 'The Deal has no name. Name it in Zoho CRM, then reopen.'; isBad = true; }
+        else if (f.date && (ServicePlan.when(f, ServicePlan.tasks(f), Date.now(), S).fit || [])[0] === 'bad') { reason = 'The preferred service date has passed. Pick a date from today on.'; isBad = true; }
         else reason = [miss.length ? 'Required: ' + miss.join(', ') + '.' : '', invalid.length ? 'Check: ' + invalid.join(', ') + '.' : ''].filter(Boolean).join(' ');
         const btn = $('createBtn');
         if (doneLock) { btn.disabled = true; btn.classList.add('done'); btn.innerHTML = CHECK_SVG + 'Created'; btn.title = ''; return; }
@@ -1543,22 +1674,40 @@
             '<div class="ps-head"><span class="ps-title">Service Request</span><span class="ps-sub">Ironwood Stair &amp; Rail</span></div>'
             + '<div class="ps-grid">' + field('Deal', dealName, true) + field('Project', name, true) + '</div>'
             + '<div class="ps-sec">Request</div><div class="ps-grid">'
-            + opts('Reported by', 'reportedBy', f.reportedBy, true) + field('Date reported', f.reportedLabel) + opts('Urgency', 'urgency', f.urgency) + '</div>'
+            + opts('Reported by', 'reportedBy', f.reportedBy, true) + field('Caller details', (f.notes || {}).reportedBy, true) + field('Date reported', f.reportedLabel) + opts('Urgency', 'urgency', f.urgency) + '</div>'
             + '<div class="ps-sec">Contact and site</div><div class="ps-grid">'
             + field('On-site contact', f.contactName) + field('Phone', f.contactPhone) + field('Site address', f.site, true) + box('Site access', f.access) + '</div>'
             + '<div class="ps-sec">What and where</div><div class="ps-grid">'
             + opts('Area', 'area', f.area, true) + field('Location', f.location, true) + field('Original install', f.origInstallLabel)
-            + opts('Product', 'product', f.product, true) + '</div>'
+            + opts('Product', 'product', f.product, true)
+            + box('Product details', Object.keys(f.productDetails || {}).map(k => k + ': ' + f.productDetails[k]).join('\n')) + '</div>'
             + '<div class="ps-sec">Service</div><div class="ps-grid">'
-            + opts('Service type', 'type', val('type'), true) + box('What needs doing', f.work, true) + opts('Likely cause', 'cause', f.cause, true) + '</div>'
+            + opts('Service type', 'type', val('type'), true) + box('What needs doing', f.work, true) + opts('Likely cause', 'cause', f.cause, true) + field('Cause details', (f.notes || {}).cause, true) + '</div>'
             + '<div class="ps-sec">Billing, materials and labour</div><div class="ps-grid">'
-            + opts('Billing', 'billing', f.billing) + opts('Materials needed', 'materials', val('materials'))
+            + opts('Billing', 'billing', f.billing) + opts('Materials needed', 'materials', val('materials')) + field('Billing notes', (f.notes || {}).billing, true)
             + box('Materials list', f.materials === 'Yes' ? f.materialList : '') + opts('Source', 'materialFrom', f.materials === 'Yes' ? f.materialFrom : '', true)
             + field('Crew size', f.crew) + field('Estimated hours', f.hours) + box('Specs and shop instructions', f.specs) + '</div>'
             + '<div class="ps-sec">Schedule</div><div class="ps-grid">'
             + field('Preferred date', f.dateLabel) + field('Service owner', owner('SERVICE')) + field('Invoice', f.billing === 'Charge' ? owner('INVOICE') : '') + '</div>'
             + '<div class="ps-foot">Printed ' + e(dayLabel(todayIso())) + '</div>';
     };
+    $('resetBtn').addEventListener('click', async () => {
+        const ok = await confirmBox('Clear every answer on this form?', 'Reset');
+        if (!ok) return;
+        document.querySelectorAll('#svcForm input[type="radio"], #svcForm input[type="checkbox"]').forEach(i => { i.checked = false; });
+        document.querySelectorAll('[data-choices][data-default]').forEach(g => {
+            const d = g.querySelector('input[value="' + g.getAttribute('data-default') + '"]'); if (d) d.checked = true;
+        });
+        document.querySelectorAll('#svcForm input[type="text"], #svcForm input[type="tel"], #svcForm input[type="number"], #svcForm textarea').forEach(i => { i.value = ''; });
+        dates.origInstall.set('', true); dates.svcDate.set('', true); dates.reported.set(todayIso(), true);
+        touched.clear();
+        doneLock = null;
+        delete $('ftrMsg').dataset.result;
+        fillFromDeal();
+        fillOwners();
+        refresh();
+        const top = document.querySelector('.svc-main'); if (top) top.scrollTop = 0;
+    });
     $('printBtn').addEventListener('click', () => {
         buildPrint();
         try { window.print(); } catch (err) { console.warn('[service] print', err); }
@@ -1721,14 +1870,17 @@
                     dealOwnerId = (dr.Owner || {}).id || '';
                     const a = addressFromDeal(dr);
                     // The resolver falls back to the whole deal name; that is not an address.
-                    if (!$('siteAddress').value && a && a !== String(dr.Deal_Name || '').trim()) $('siteAddress').value = a;
+                    if (a && a !== String(dr.Deal_Name || '').trim()) prefill.site = a;
+                    if (!$('siteAddress').value && prefill.site) $('siteAddress').value = prefill.site;
                     const c = dr.Contact_Name;
+                    if (c && c.name) prefill.contactName = c.name;
                     if (c && c.name && !$('contactName').value) $('contactName').value = c.name;
                     if (c && c.id) {
                         try {
                             const cr = await ZOHO.CRM.API.getRecord({ Entity: 'Contacts', RecordID: c.id });
                             const cd = cr && cr.data && cr.data[0];
                             const phone = cd && (cd.Mobile || cd.Phone || '');
+                            if (phone) prefill.contactPhone = phone;
                             if (phone && !$('contactPhone').value) $('contactPhone').value = phone;
                         } catch (e) { console.warn('[service] contact', e); }
                     }

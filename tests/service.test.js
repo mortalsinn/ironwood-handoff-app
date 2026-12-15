@@ -54,7 +54,6 @@ test('every service task carries its scheduler category; the shared scheduler is
     assert.deepEqual(plain(cats), { 'Order/Manufacture Materials': 'ordering', 'Perform Service Work': 'fixed', 'Follow Up with Customer': 'closeout', 'Send Final Invoice': 'closeout' });
     Object.keys(cats).forEach(n => { const c = S.categoryOf('[Service] ' + n); if (c !== 'other') assert.equal(c, cats[n], n); });
     assert.ok(Object.keys(cats).every(n => S.config.categories[cats[n]]), 'known categories');
-    assert.ok(/cat: r\.cat \|\| S\.categoryOf\(r\.name\)/.test(svc));
 });
 
 test('service project name: SERVICE, then SERVICE 2 and up, within 150 characters', () => {
@@ -156,22 +155,28 @@ test('the Service widget puts its project in the Service group; a handoff sends 
     assert.ok(/msNote = msNote \+ docNote \+ groupNote;/.test(dg));
 });
 
-test('an "Other" answer carries what was typed: description, request line and Other Details', () => {
+test('an "Other" answer and the notes under a choice carry what was typed', () => {
     const f = { reportedBy: 'Other trade', area: 'Other', location: 'Upper hall', product: ['Stairs', 'Other'], type: 'Other', cause: 'Other trades',
                 work: 'Fix it', billing: 'Charge', materials: 'No', crew: '1', hours: '2', site: '1 Elm St',
-                other: { reportedBy: 'Painter', area: 'Loft landing', product: 'Newel cap', type: 'Touch-up', cause: 'Drywaller' } };
+                other: { area: 'Loft landing', product: 'Newel cap', type: 'Touch-up' },
+                notes: { reportedBy: 'Painter, Sam 403-555-0100', cause: 'Drywaller dented the spindles', billing: 'PO 4471' } };
     const d = P.description(f);
-    assert.ok(d.includes('Reported by: Other trade (Painter)'));
+    assert.ok(d.includes('Reported by: Other trade (Painter, Sam 403-555-0100)'));
     assert.ok(d.includes('Area: Other (Loft landing), Upper hall'));
     assert.ok(d.includes('Product: Stairs, Other (Newel cap)'));
     assert.ok(d.includes('Type: Other (Touch-up)'));
-    assert.ok(d.includes('Likely cause: Other trades (Drywaller)'));
-    assert.equal(P.requestMeta(f), 'Reported by Other trade (Painter)');
+    assert.ok(d.includes('Likely cause: Other trades (Drywaller dented the spindles)'));
+    assert.ok(d.includes('Billing\nCharge\nPO 4471'));
+    assert.equal(P.requestMeta(f), 'Reported by Other trade (Painter, Sam 403-555-0100)');
     const r = P.record(f, { name: 'SERVICE - X' });
-    assert.equal(r.Other_Details, 'Reported by: Painter\nArea: Loft landing\nProduct: Newel cap\nService type: Touch-up\nLikely cause: Drywaller');
+    assert.equal(r.Other_Details, 'Area: Loft landing\nProduct: Newel cap\nService type: Touch-up');
+    assert.equal(r.Caller_Details, 'Painter, Sam 403-555-0100');
+    assert.equal(r.Cause_Details, 'Drywaller dented the spindles');
+    assert.equal(r.Billing_Notes, 'PO 4471');
     assert.equal(r.Area, 'Other');                       // the picklist keeps its own value
-    // Nothing typed: no Other Details, the description unchanged.
-    assert.equal(P.record(Object.assign({}, f, { other: {} }), { name: 'X' }).Other_Details, undefined);
+    // Nothing typed: no extra fields, the description unchanged.
+    const bare = P.record(Object.assign({}, f, { other: {}, notes: {} }), { name: 'X' });
+    assert.equal(bare.Other_Details, undefined); assert.equal(bare.Cause_Details, undefined);
 });
 
 test('Service Request status follows the project, forward only; manual records get the widget address rule', () => {
@@ -198,4 +203,68 @@ test('the assignment email says what was assigned: service or first task, never 
     assert.ok(/kickoffSubject = "Service assigned to you: " \+ projectName;/.test(dg));
     assert.ok(/kickoffSubject = "First task assigned to you: " \+ projectName;/.test(dg));
     assert.ok(/job_address: String\(f\.site \|\| ''\)\.trim\(\),/.test(svc));
+});
+
+test('each product picked carries its details: description, Product Details on the record', () => {
+    const f = { reportedBy: 'Customer', product: ['Wood railing', 'Stairs'], productDetails: { 'Wood railing': 'Oak handrail, square spindles', 'Stairs': 'Oak treads' },
+                type: 'Repair', work: 'Fix it', billing: 'Charge', materials: 'No', crew: '1', hours: '2', site: '1 Elm St' };
+    assert.ok(P.description(f).includes('Product: Wood railing (Oak handrail, square spindles), Stairs (Oak treads)'));
+    assert.equal(P.record(f, { name: 'X' }).Product_Details, 'Wood railing: Oak handrail, square spindles\nStairs: Oak treads');
+    assert.equal(P.record(Object.assign({}, f, { productDetails: {} }), { name: 'X' }).Product_Details, undefined);
+    assert.ok(/class="txt prod-det"/.test(svc) && /' details<\/label>/.test(svc));
+});
+
+test('when each task runs: the work on the service date at its own hours, never stretched', () => {
+    const NOW = Date.UTC(2026, 11, 15, 18, 0);                 // Tue Dec 15 2026, 12:00 PM Calgary
+    const run = (over) => { const f = Object.assign({}, base, { materials: 'No', billing: 'No charge', hours: '4', crew: '1' }, over);
+        const rows = P.tasks(f); const w = P.when(f, rows, over.now || NOW, S); return { rows, w, at: (n) => w.times[rows.findIndex(r => r.name === n)] }; };
+    const dt = (m) => S.fmt.dayTime(m);
+    // Jeff's case: 4 h on Wed Dec 30 is 4 h, 8:00 AM to 12:00 PM, not 9 days.
+    let r = run({ date: '2026-12-30' });
+    assert.equal(dt(r.at('Perform Service Work').start), 'Wed, Dec 30, 8:00 AM');
+    assert.equal(dt(r.at('Perform Service Work').end), 'Wed, Dec 30, 12:00 PM');
+    assert.equal(r.at('Perform Service Work').minutes, 240);
+    assert.equal(r.w.fit[0], 'ok');
+    assert.ok(r.at('Follow Up with Customer').start >= r.at('Perform Service Work').end);
+    // Hours over a working day carry into the next day, still exact.
+    r = run({ date: '2026-12-30', hours: '12' });
+    assert.equal(r.at('Perform Service Work').minutes, 720);
+    assert.equal(dt(r.at('Perform Service Work').end), 'Thu, Dec 31, 11:00 AM');
+    // A weekend: the working day before, said plainly.
+    r = run({ date: '2026-12-19' });
+    assert.equal(dt(r.at('Perform Service Work').start), 'Fri, Dec 18, 8:00 AM');
+    assert.equal(r.w.fit[0], 'warn'); assert.ok(/Sat, Dec 19 is a weekend\. Perform Service Work is on Fri, Dec 18\./.test(r.w.fit[1]), r.w.fit[1]);
+    // A holiday names it.
+    r = run({ date: '2026-12-25' });
+    assert.ok(/Christmas/.test(r.w.fit[1]), r.w.fit[1]);
+    assert.equal(dt(r.at('Perform Service Work').start), 'Thu, Dec 24, 8:00 AM');
+    // A date in the past stops Create.
+    r = run({ date: '2026-12-14' });
+    assert.equal(r.w.fit[0], 'bad');
+    // Today, after closing: the next morning, said plainly.
+    r = run({ date: '2026-12-15', now: Date.UTC(2026, 11, 16, 0, 30) });      // Tue 6:30 PM
+    assert.equal(dt(r.at('Perform Service Work').start), 'Wed, Dec 16, 8:00 AM');
+    assert.equal(r.w.fit[0], 'warn'); assert.ok(/starts Wed, Dec 16, 8:00 AM/.test(r.w.fit[1]));
+    // Today, during the day: from now, on the quarter hour.
+    r = run({ date: '2026-12-15' });
+    assert.equal(dt(r.at('Perform Service Work').start), 'Tue, Dec 15, 12:00 PM');
+    assert.equal(r.at('Perform Service Work').minutes, 240);
+    // Materials: from now to the close of the day before the service; the work keeps its hours.
+    r = run({ date: '2026-12-30', materials: 'Yes', materialList: 'Oak tread', materialFrom: 'Wood shop', billing: 'Charge' });
+    const m = r.at('Order/Manufacture Materials'), wk = r.at('Perform Service Work');
+    assert.equal(dt(m.start), 'Tue, Dec 15, 12:00 PM'); assert.equal(dt(m.end), 'Tue, Dec 29, 5:00 PM');
+    assert.equal(dt(wk.start), 'Wed, Dec 30, 8:00 AM'); assert.equal(wk.minutes, 240);
+    assert.deepEqual(plain(r.rows.map(x => x.name)), ['Order/Manufacture Materials', 'Perform Service Work', 'Follow Up with Customer', 'Send Final Invoice']);
+    assert.ok(r.at('Send Final Invoice').start >= r.at('Follow Up with Customer').end);
+    assert.equal(r.at('Send Final Invoice').minutes, 120);
+    // Materials with too little time: a warning, the work still on its date.
+    r = run({ date: '2026-12-16', materials: 'Yes', materialList: 'x', materialFrom: 'Supplier' });
+    assert.equal(r.w.fit[0], 'warn'); assert.ok(/Order\/Manufacture Materials has 5 h before the service date \(2 days planned\)/.test(r.w.fit[1]), r.w.fit[1]);
+    assert.equal(dt(r.at('Perform Service Work').start), 'Wed, Dec 16, 8:00 AM');
+    // Every task in every case starts and ends inside working hours, and the work is never stretched.
+    ['2026-12-16', '2026-12-18', '2026-12-21', '2027-01-04', '2027-02-15'].forEach(d => ['1', '0.25', '9', '20'].forEach(h => {
+        const x = run({ date: d, hours: h, materials: 'Yes', materialList: 'x', materialFrom: 'Metal shop', billing: 'Charge' });
+        assert.equal(x.at('Perform Service Work').minutes, Math.round(parseFloat(h) * 60), d + ' ' + h);
+        x.w.times.forEach((t, i) => { assert.ok(t.end >= t.start, d + ' ' + h + ' row ' + i); if (i) assert.ok(t.start >= x.w.times[i - 1].end, 'order'); });
+    }));
 });
