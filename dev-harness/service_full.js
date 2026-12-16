@@ -236,6 +236,8 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
     && rec.Materials === 'Needs two oak spindles to match, dark walnut stain' && rec.Materials_Needed === 'No'
     && rec.Product_Details === 'Spindles (metal)\nTreads, risers or stringers\nOther: Newel cap' && JSON.stringify(rec.Product) === '["Wood railing","Stairs","Other"]' && rec.Other_Details === 'Area: Loft landing' && rec.Preferred_Date === '2026-12-30', 'Service Request record: notes, No charge, materials notes, no labour');
   check(/Project created/.test(res.msg) && res.off && /Created/.test(res.btn), 'Created shown, button locked');
+  await sleep(1800);
+  check(await page.evaluate(() => window.__ZLOG.some(x => x[0] === 'popupCloseReload')), 'closes itself after Create and reloads the Deal');
   check(!rec.Estimate_Number, 'no estimate on a no-charge request');
   const att = await page.evaluate(() => window.__ATTACH || []);
   check(att.length === 2 && att[0].Entity === 'Service_Requests' && att[0].RecordID === rec.id && att[1].Entity === 'Deals' && att[1].RecordID === '9001'
