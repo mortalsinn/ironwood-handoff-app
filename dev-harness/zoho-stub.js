@@ -26,6 +26,9 @@
           window.__ATTACH = (window.__ATTACH || []).filter(a => a.id !== aid); (window.__DELETED = window.__DELETED || []).push(aid); return ok({ details: { statusMessage: '{}' } }); }
         if (/\/users\//.test(req.url)) return ok({ details: { statusMessage: JSON.stringify({ users: users }) } });
         if (/\/tags/.test(req.url)) return ok({ details: { statusMessage: JSON.stringify({ tags: cfg.tags || [], page_info: { has_next_page: false } }) } });
+        // A Zoho Projects project and its tasks (the Service widget's install date): cfg.pj[id] = { project, tasks }.
+        { const m = /\/projects\/(\d+)\/(tasks\/)?/.exec(req.url); const pj = m && (cfg.pj || {})[m[1]];
+          if (pj) return ok({ details: { statusMessage: JSON.stringify(m[2] ? { tasks: pj.tasks || [] } : { projects: [pj.project] }) } }); }
         return ok({ details: { statusMessage: '{}' } }); } },
       API: {
         // A Contact (the Service widget reads the on-site contact's phone): cfg.contact.
@@ -77,7 +80,7 @@
             Project_Link: 'https://projects.zoho.com/portal/ironwoodstairs#zp/projects/1768463000099990001/tasks/custom-view/1768463000003199003/gantt?group_by=none' });
           return ok({ code: 'success', details: { output: 'Success: stub created 0 tasks' } }); }
         return ok({ code: 'success', details: { output: '' } }); } },
-      UI: { Resize: () => ok(), Popup: { close: () => { log.push(['popupClose']); return ok(); }, closeReload: () => ok() }, Record: { open: (o) => { log.push(['open', o]); return ok(true); } } }
+      UI: { Resize: () => ok(), Popup: { close: () => { log.push(['popupClose']); return ok(); }, closeReload: () => { log.push(['popupCloseReload']); return ok(); } }, Record: { open: (o) => { log.push(['open', o]); return ok(true); } } }
     }
   };
 })();

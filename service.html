@@ -341,6 +341,7 @@
                 <div class="q">
                     <p class="q-title" id="lbl-origInstall">Originally installed on</p>
                     <div class="date-wrap" data-date="origInstall" data-past="1" data-future="0"></div>
+                    <p class="field-note hidden" id="installNote"></p>
                 </div>
 
                 <div class="q">
@@ -1470,6 +1471,24 @@
                 if (!String(f.site || '').trim()) m.push('Site address');
                 if (!String(f.work || '').trim()) m.push('What needs doing');
                 return m;
+            },
+            // Originally installed on, from the Deal's job projects in Zoho Projects (Jeff, Dec 16 2026):
+            // the Installation task's end date, else the Send Final Invoice task's, else the project's end
+            // date. Service projects are skipped; dates after today are not finished work. The latest job
+            // wins. projects: [{ name, end_date, tasks: [{ name, end_date }] }], dates MM-DD-YYYY.
+            // Returns { iso, from } (from: the project name), or null, which leaves the date to pick by hand.
+            installedOn: (projects, today) => {
+                const iso = (d) => { const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(String(d || '').trim()); return m ? m[3] + '-' + m[1] + '-' + m[2] : ''; };
+                const done = (d) => d && d <= today ? d : '';
+                const late = (list, re) => list.filter(t => re.test(String(t.name || '').replace(/^(\s*\[[^\]]*\]\s*)+/, ''))).map(t => done(iso(t.end_date))).sort().pop() || '';
+                let best = null;
+                (projects || []).forEach(p => {
+                    if (/^\s*SERVICE\b/i.test(p.name || '')) return;
+                    const tasks = p.tasks || [];
+                    const d = late(tasks, /^Installation\b/i) || late(tasks, /^Send Final Invoice\b/i) || done(iso(p.end_date));
+                    if (d && (!best || d > best.iso)) best = { iso: d, from: String(p.name || '').trim() };
+                });
+                return best;
             }
         };
         /* ==== SERVICE PLAN: END ==== */
@@ -1482,6 +1501,8 @@
     let dealId = '', dealName = '', dealContactId = '', dealAccountId = '', dealOwnerId = '';
     let users = [];
     let existingProjects = null;          // names of the projects on this Deal; null until read
+    let dealProjectIds = [];              // Zoho Projects ids of the projects on this Deal
+    let autoInstall = null;               // { iso, from }: the install date read from the job project
     let tagColors = {};                   // portal tag colours by lower-case name
     let busy = false;
     const prefill = { contactName: '', contactPhone: '', site: '', account: '' };   // what the Deal filled in
@@ -1854,6 +1875,9 @@
         return d.at;
     };
     const refresh = () => {
+        const inst = autoInstall && dates.origInstall.get() === autoInstall.iso;
+        $('installNote').classList.toggle('hidden', !inst);
+        if (inst) $('installNote').textContent = 'From the project ' + autoInstall.from + '. Change it if needed.';
         $('matBox').classList.toggle('hidden', val('materials') !== 'Yes');
         const charged = val('billing') === 'Charge';
         $('estBox').classList.toggle('hidden', !charged);
@@ -2128,7 +2152,7 @@
             const d = g.querySelector('input[value="' + g.getAttribute('data-default') + '"]'); if (d) d.checked = true;
         });
         document.querySelectorAll('#svcForm input[type="text"], #svcForm input[type="tel"], #svcForm input[type="number"], #svcForm textarea').forEach(i => { i.value = ''; });
-        dates.origInstall.set('', true); dates.svcDate.set('', true); dates.reported.set(todayIso(), true);
+        dates.origInstall.set(autoInstall ? autoInstall.iso : '', true); dates.svcDate.set('', true); dates.reported.set(todayIso(), true);
         touched.clear();
         clearDraft();
         estPending = '';
@@ -2485,6 +2509,13 @@
             btn.disabled = true;
             await showDone(payload.project_name, recId);
             refresh();
+            // Closes itself like the Handoff app (Jeff, Dec 16 2026): the Deal reloads with the new Service
+            // Request and project in its lists.
+            setTimeout(() => {
+                try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); window.parent.focus(); } catch (e) {}
+                try { if (ZOHO.CRM.UI.Popup.closeReload) ZOHO.CRM.UI.Popup.closeReload(); else ZOHO.CRM.UI.Popup.close(); }
+                catch (e) { console.warn('[service] close', e); }
+            }, 1500);
         }
     });
 
@@ -2517,15 +2548,33 @@
     const readDealProjects = async () => {
         try {
             const r = await ZOHO.CRM.API.getRelatedRecords({ Entity: 'Deals', RecordID: dealId, RelatedList: 'Zoho_Projects' });
-            if (r && (Array.isArray(r.data) || r.status === 204)) return (r.data || []).map(x => x.name || '');
+            if (r && (Array.isArray(r.data) || r.status === 204)) { dealProjectIds = (r.data || []).map(x => String(x.id || '')).filter(Boolean); return (r.data || []).map(x => x.name || ''); }
         } catch (e) { console.warn('[service] related list read failed', e); }
         try {
             const r = await ZOHO.CRM.CONNECTION.invoke('zcrm', { url: 'https://www.zohoapis.com/crm/v2/Deals/' + dealId + '/Zoho_Projects', method: 'GET' });
             const j = parse(r);
-            if (Array.isArray(j.data)) return j.data.map(x => x.name || '');
+            if (Array.isArray(j.data)) { dealProjectIds = j.data.map(x => String(x.id || '')).filter(Boolean); return j.data.map(x => x.name || ''); }
             if (j && !Object.keys(j).length) return [];
         } catch (e) { console.warn('[service] zcrm read failed', e); }
         return null;
+    };
+    // Originally installed on (Jeff, Dec 16 2026): filled from the Deal's job project (its Installation or
+    // Send Final Invoice task, or the project end date) when nobody has picked a date. The picker stays
+    // for a Deal whose project has no date.
+    const fillInstalled = async () => {
+        const PJ = 'https://projectsapi.zoho.com/restapi/portal/ironwoodstairs/projects/';
+        const get = async (url) => { try { return parse(await ZOHO.CRM.CONNECTION.invoke('zoho_projects_connection', { url: url, method: 'GET' })); } catch (e) { console.warn('[service] install date', e); return {}; } };
+        const projects = [];
+        for (const id of dealProjectIds.slice(0, 10)) {
+            const p = ((await get(PJ + id + '/')).projects || [])[0];
+            if (!p || /^\s*SERVICE\b/i.test(p.name || '')) continue;
+            projects.push({ name: p.name, end_date: p.end_date, tasks: (await get(PJ + id + '/tasks/?range=200')).tasks || [] });
+        }
+        const got = ServicePlan.installedOn(projects, todayIso());
+        if (!got || dates.origInstall.get() || doneLock) return;
+        autoInstall = got;
+        dates.origInstall.set(got.iso, true);
+        refresh();
     };
     // The pop-up takes a size that suits the screen it opens on (Jeff, Dec 15 2026): as tall as the
     // screen allows, and wide enough for the form without empty margins.
@@ -2597,6 +2646,7 @@
         const restoredAt = dealId ? restoreDraft() : 0;
         draftReady = true;
         refresh();
+        if (dealId && dealProjectIds.length) fillInstalled();
         // Take the keyboard so Escape closes the pop-up without a click into it first (Jeff, Dec 15 2026).
         try { window.focus(); document.querySelector('.svc-main').focus({ preventScroll: true }); } catch (e) {}
         if (restoredAt && !pending()) {

@@ -417,3 +417,21 @@ test('Zoho Deluge: no loop over ifnull(...) (Zoho refuses the save with "Expecti
         for (const m of code.matchAll(/for each\s+\w+\s+in\s+([^\n]+)/g)) assert.equal(/^ifnull\(/.test(m[1].trim()), false, f + ': ' + m[0]);
     });
 });
+
+test('originally installed on: from the job project, else left to pick by hand', () => {
+    const t = (name, end_date) => ({ name, end_date });
+    const job = { name: 'Findlay Group - RAIL - 256 Grizzly', end_date: '10-06-2026', tasks: [t('Send Final Invoice', '09-30-2026'), t('Installation', '09-28-2026')] };
+    assert.deepEqual(plain(P.installedOn([job], '2026-12-16')), { iso: '2026-09-28', from: 'Findlay Group - RAIL - 256 Grizzly' });
+    // No Installation task: the final invoice task; a bracket prefix is read through.
+    const glass = { name: 'Zsolt Vigh - Glass', end_date: '10-06-2026', tasks: [t('[Admin] [S&I] Send Final Invoice', '10-05-2026'), t('[Int Glass] [S&I] Confirm Schedule Installation', '10-01-2026')] };
+    assert.equal(P.installedOn([glass], '2026-12-16').iso, '2026-10-05');
+    // No tasks with a date: the project end date.
+    assert.equal(P.installedOn([{ name: 'Old job', end_date: '11-06-2024', tasks: [] }], '2026-12-16').iso, '2024-11-06');
+    // Service projects never count; the latest finished job wins; future dates are not installed yet.
+    const svc = { name: 'SERVICE - Findlay Group', end_date: '12-01-2026', tasks: [t('[Service] Perform Service Work', '12-01-2026')] };
+    const future = { name: 'Phase 2', end_date: '01-20-2027', tasks: [t('Installation', '01-15-2027')] };
+    assert.equal(P.installedOn([job, svc, future, glass], '2026-12-16').iso, '2026-10-05');
+    assert.equal(P.installedOn([svc, future], '2026-12-16'), null);
+    assert.equal(P.installedOn([], '2026-12-16'), null);
+    assert.equal(P.installedOn([{ name: 'No dates', tasks: [] }], '2026-12-16'), null);
+});
