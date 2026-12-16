@@ -56,7 +56,7 @@ test('the service owner from the parts: Tom stairs only, Jeffery full metal, Joe
     // The front desk (Dec 16 2026): who called, the railing type (Not sure is an answer), the site and what
     // the caller said. Parts, materials, billing, labour and the date are optional.
     assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', railType: 'Not sure', parts: [{ name: 'Spindles', mat: '' }] }))), []);
-    assert.deepEqual(plain(P.missing({ work: '', site: '' })), ['Reported by', 'Railing type', 'Site address', 'What needs doing']);
+    assert.deepEqual(plain(P.missing({ work: '', site: '' })), ['Reported by', 'Site address', 'Railing type', 'What needs doing']);
     assert.deepEqual(plain(P.ownerTerms([{ name: 'Handrail', mat: 'Metal' }], 'Not sure')), plain(P.ownerTerms([{ name: 'Handrail', mat: 'Metal' }], '')));
     // The project and its milestone belong to the service owner; no Schedule or Materials owner remains.
     assert.ok(/const owner = ownerOf\('SERVICE'\);/.test(svc));
@@ -104,7 +104,7 @@ test('service tags, description sections and the request post', () => {
     const bare = P.description(Object.assign({}, base, { materials: 'No', site: '12 Elm St SW' }));
     assert.equal(bare, 'Contact & Site\nSite: 12 Elm St SW\n\nService\nType: Repair\nWhat needs doing:\nFix it\n\nBilling\nCharge\n\nMaterials\nTo be confirmed by the service owner\n\nLabour\nCrew of 2, 3 h estimated');
     assert.equal(P.requestMeta(full), 'Reported by Builder, Tue, Dec 15, 2026, Urgent');
-    assert.deepEqual(plain(P.missing({ materials: 'Yes' })), ['Reported by', 'Railing type', 'Site address', 'What needs doing']);
+    assert.deepEqual(plain(P.missing({ materials: 'Yes' })), ['Reported by', 'Site address', 'Railing type', 'What needs doing']);
     assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', railType: 'Wood railing', parts: [{ name: 'Handrail', mat: 'Wood' }] }))), []);
 });
 
@@ -133,7 +133,7 @@ test('the Service Requests record: every answer, the Deal links, empty ones left
         Materials_Needed: 'Yes', Materials: 'Oak baluster', Material_From: 'Wood shop', Crew_Size: 2, Estimated_Hours: 3.5, Shop_Instructions: 'Match stain',
         Preferred_Date: '2026-12-23' });
     const bare = plain(P.record(Object.assign({}, base, { materials: 'No' }), { name: 'SERVICE - X', dealId: '11' }));
-    assert.deepEqual(Object.keys(bare), ['Name', 'Deal', 'Status', 'Billing', 'Service_Type', 'What_Needs_Doing', 'Materials_Needed', 'Crew_Size', 'Estimated_Hours']);
+    assert.deepEqual(Object.keys(bare), ['Name', 'Deal', 'Status', 'Billing', 'Service_Type', 'What_Needs_Doing', 'Crew_Size', 'Estimated_Hours']);
     // Every field name is one of the module's.
     const FIELDS = ['Name', 'Deal', 'Contact', 'Account', 'Owner', 'Status', 'Billing', 'Service_Type', 'Reported_By', 'Date_Reported', 'Urgency', 'On_site_Contact',
         'Site_Phone', 'Site_Address', 'Site_Access', 'Area', 'Areas', 'Location', 'Product', 'Original_Install_Date', 'What_Needs_Doing', 'Likely_Cause', 'Materials_Needed',
@@ -444,4 +444,15 @@ test('originally installed on: from the job project, else left to pick by hand',
     assert.equal(P.installedOn([geoff], '2026-12-16').iso, '2026-12-10');
     ['Install Railing', 'Install Finished Stair [Western, Straight]', 'Installation'].forEach(n =>
         assert.equal(P.installedOn([{ name: 'J', end_date: '', tasks: [{ name: '[Rail] ' + n, end_date: '11-02-2026' }, { name: 'Send Final Invoice', end_date: '11-20-2026' }] }], '2026-12-16').iso, '2026-11-02', n));
+});
+
+test('audit Dec 16: pencilled dates say so; Not sure lets the parts decide the product; drafts skip owner-only answers', () => {
+    const f = { work: 'x', site: 'y', dateLabel: 'Tue, Dec 22, 2026', datePencilled: true, billing: 'No charge', materials: 'No', parts: [], railType: 'Not sure' };
+    const d = P.description(f);
+    assert.ok(/Visit: pencilled in for Tue, Dec 22, 2026; the service owner books the date with the customer/.test(d) && !/Preferred date/.test(d), d);
+    assert.ok(/Preferred date: Tue, Dec 22, 2026/.test(P.description(Object.assign({}, f, { datePencilled: false }))));
+    assert.equal(JSON.stringify(plain(P.products({ railType: 'Not sure', parts: [{ name: 'Handrail', mat: 'Metal' }, { name: 'Posts', mat: 'Metal' }] }))), '["Metal railing"]');
+    assert.ok(/const visible = \(el\) => el && !el\.closest\('#ownerOnly'\);/.test(svc) && /if \(el\.id && visible\(el\)\) d\.values/.test(svc));
+    assert.ok(/install_date_title: f\.datePencilled \? 'Visit' : 'Preferred date'/.test(svc));
+    assert.ok(/try \{ localStorage\.removeItem\(pendingKey\(\)\); \} catch \(e\) \{\}\n\s*estPending = '';/.test(svc), 'Reset forgets an unfinished try');
 });

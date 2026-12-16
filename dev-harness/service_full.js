@@ -233,7 +233,7 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   check(/Parts: Spindles \(metal\), Treads, risers or stringers, Other: Newel cap/.test(p.project_description || ''), 'description: the parts');
   check(/Reported by: Builder \(Sam, Brookfield site super, 403-555-0100\)/.test(p.project_description || '') && /Likely cause: Other trades \(Drywaller dented two spindles\)/.test(p.project_description || '') && /Materials\nNotes: Needs two oak spindles/.test(p.project_description || ''), 'description: caller, cause and materials notes');
   check(rec.Caller_Details === 'Sam, Brookfield site super, 403-555-0100' && rec.Cause_Details === 'Drywaller dented two spindles' && rec.Billing === 'No charge' && !rec.Estimated_Hours && !rec.Crew_Size
-    && rec.Materials === 'Needs two oak spindles to match, dark walnut stain' && rec.Materials_Needed === 'No'
+    && rec.Materials === 'Needs two oak spindles to match, dark walnut stain' && rec.Materials_Needed === undefined
     && rec.Product_Details === 'Spindles (metal)\nTreads, risers or stringers\nOther: Newel cap' && JSON.stringify(rec.Product) === '["Wood railing","Stairs","Other"]' && rec.Other_Details === 'Area: Loft landing' && rec.Preferred_Date === '2026-12-30', 'Service Request record: notes, No charge, materials notes, no labour');
   check(/Project created/.test(res.msg) && res.off && /Created/.test(res.btn), 'Created shown, button locked');
   await sleep(1800);

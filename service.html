@@ -1245,7 +1245,8 @@
                                      line('Parts', (f.parts || []).map(p => ServicePlan.partLine(f, p)).join(', ')),
                                      line('Originally installed', f.origInstallLabel)]);
                 sec('Service', [line('Type', o('type', f.type)), block('What needs doing', f.work), line('Likely cause', n('cause', f.cause)),
-                                line('Preferred date', f.dateLabel)]);
+                                f.datePencilled ? line('Visit', 'pencilled in for ' + f.dateLabel + '; the service owner books the date with the customer')
+                                    : line('Preferred date', f.dateLabel)]);
                 const est = f.billing === 'Charge' ? f.estimate : null;
                 sec('Billing', [t(f.billing), t((f.notes || {}).billing), est ? 'Estimate: ' + ServicePlan.estLine(est) : '', est ? ServicePlan.estUrl(est.id) : '']);
                 sec('Materials', f.materials === 'Yes'
@@ -1273,7 +1274,7 @@
                 put('Railing_Type', f.railType);
                 put('Area', f.area || (f.areas || [])[0]); put('Areas', (f.areas || (f.area ? [f.area] : [])).slice()); put('Location', f.location); put('Product', ServicePlan.products(f));
                 put('Original_Install_Date', ctx.origInstallIso); put('What_Needs_Doing', f.work); put('Likely_Cause', f.cause);
-                put('Materials_Needed', f.materials === 'Yes' ? 'Yes' : 'No');
+                if (f.materials === 'Yes') put('Materials_Needed', 'Yes');
                 if (f.materials === 'Yes') { put('Materials', f.materialList); put('Material_From', f.materialFrom); }
                 else put('Materials', f.materialNotes);
                 if (parseInt(f.crew, 10) >= 1) r.Crew_Size = parseInt(f.crew, 10);
@@ -1313,7 +1314,7 @@
             products: (f) => {
                 const parts = f.parts || [], out = [];
                 const add = (v) => { if (out.indexOf(v) === -1) out.push(v); };
-                const metal = f.railType ? f.railType === 'Full metal railing' : ServicePlan.fullMetal(parts);
+                const metal = f.railType && f.railType !== 'Not sure' ? f.railType === 'Full metal railing' : ServicePlan.fullMetal(parts);
                 parts.forEach(p => {
                     if (p.name === 'Treads, risers or stringers') add('Stairs');
                     else if (p.name === 'Wall rail') add('Wall rail');
@@ -1464,11 +1465,11 @@
             missing: (f) => {
                 const m = [];
                 if (!f.reportedBy) m.push('Reported by');
+                if (!String(f.site || '').trim()) m.push('Site address');
                 if (!f.railType) m.push('Railing type');
                 // The front desk (Jeff, Dec 16 2026): who called, where, and what they said. The rest is the
                 // service owner's after speaking with the customer.
                 if ((f.parts || []).some(p => p.name === 'Other') && !String(f.partOther || '').trim()) m.push('Other part');
-                if (!String(f.site || '').trim()) m.push('Site address');
                 if (!String(f.work || '').trim()) m.push('What needs doing');
                 return m;
             },
@@ -1756,7 +1757,12 @@
     };
 
     // ---- The form ----
-    const pencilDate = (urgent) => S.fmt.iso(S.advanceDays(S.nextWorkStart(S.wallNow(Date.now())), urgent ? 1 : 5));
+    // Counted in working days after today, whatever the time of day: Urgent the next working day, else the 5th.
+    const pencilDate = (urgent) => {
+        let day = Math.floor(S.wallNow(Date.now()) / 1440), left = urgent ? 1 : 5;
+        for (let i = 0; i < 40 && left > 0; i++) { day++; if (S.isWorkDayIso(S.fmt.iso(day * 1440))) left--; }
+        return S.fmt.iso(day * 1440);
+    };
     const readForm = () => ({
         reportedBy: val('reportedBy'), reportedLabel: dayLabel(dates.reported.get()), urgency: val('urgency'),
         contactName: $('contactName').value, contactPhone: $('contactPhone').value, site: $('siteAddress').value, access: $('access').value,
@@ -1827,9 +1833,10 @@
         if (!draftReady || !draftDirty || !dealId || doneLock) return;
         {
             const d = { at: Date.now(), values: {}, checked: [], dates: {}, touched: Array.from(touched), callerAuto: callerAuto };
+            const visible = (el) => !el.closest('#ownerOnly');
             document.querySelectorAll('#svcForm input[type="text"], #svcForm input[type="tel"], #svcForm input[type="number"], #svcForm textarea, #svcForm select')
-                .forEach(el => { if (el.id) d.values[el.id] = el.value; });
-            document.querySelectorAll('#svcForm input[type="radio"]:checked, #svcForm input[type="checkbox"]:checked').forEach(el => d.checked.push([el.name, el.value]));
+                .forEach(el => { if (el.id && visible(el)) d.values[el.id] = el.value; });
+            document.querySelectorAll('#svcForm input[type="radio"]:checked, #svcForm input[type="checkbox"]:checked').forEach(el => { if (visible(el)) d.checked.push([el.name, el.value]); });
             DATE_IDS.forEach(id => { d.dates[id] = dates[id].get(); });
             try { localStorage.setItem(draftKey(), JSON.stringify(d)); } catch (e) {}
         }
@@ -1863,17 +1870,21 @@
         let d = null;
         try { d = JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch (e) { d = null; }
         if (!d || !d.at || Date.now() - d.at > 30 * 864e5) return 0;
-        document.querySelectorAll('#svcForm input[type="radio"], #svcForm input[type="checkbox"]').forEach(el => { el.checked = false; });
-        (d.checked || []).forEach(([n, v]) => { const el = document.querySelector('#svcForm input[name="' + n + '"][value="' + String(v).replace(/"/g, '\\"') + '"]'); if (el) el.checked = true; });
+        // The owner-only answers (billing, estimate, materials, labour, shop instructions) are never restored:
+        // a draft from before the front desk form must not bring back a hidden Charge (audit, Dec 16 2026).
+        const visible = (el) => el && !el.closest('#ownerOnly');
+        document.querySelectorAll('#svcForm input[type="radio"], #svcForm input[type="checkbox"]').forEach(el => { if (visible(el)) el.checked = false; });
+        (d.checked || []).forEach(([n, v]) => { const el = document.querySelector('#svcForm input[name="' + n + '"][value="' + String(v).replace(/"/g, '\\"') + '"]'); if (visible(el)) el.checked = true; });
         Object.keys(d.values || {}).forEach(id => {
-            const el = document.getElementById(id); if (!el) return;
+            const el = document.getElementById(id); if (!visible(el)) return;
             if (el.tagName === 'SELECT' && !Array.from(el.options).some(o => o.value === d.values[id])) return;
             el.value = d.values[id];
         });
         DATE_IDS.forEach(id => { if (d.dates && d.dates[id] != null) dates[id].set(d.dates[id], true); });
         (d.touched || []).forEach(t => touched.add(t));
         callerAuto = d.callerAuto || '';
-        const est = (d.checked || []).find(([n]) => n === 'estimate'); if (est) estPending = String(est[1] || '');
+        // F. the "From the Deal" note comes back with the Deal's caller details.
+        if ($('callerNote')) $('callerNote').classList.toggle('hidden', !(callerAuto && $('reportedByNotes') && $('reportedByNotes').value === callerAuto));
         return d.at;
     };
     const refresh = () => {
@@ -2046,7 +2057,8 @@
             project_owner: owner ? String(owner.id) : 'UNASSIGNED',
             needed_by: f.date || '', install_date: f.date || '',
             job_address: String(f.site || '').trim(),
-            install_date_label: f.date ? f.dateLabel : '', install_date_title: 'Service date',
+            install_date_label: f.date ? f.dateLabel + (f.datePencilled ? ' (pencilled in; book the date with the customer)' : '') : '',
+            install_date_title: f.datePencilled ? 'Visit' : 'Preferred date',
             schedule_mode: p.mode,
             project_start: z(first), project_end: z(last),
             project_name_suffix: '',
@@ -2101,7 +2113,7 @@
         const f = readForm();
         // Nothing answered yet: a blank sheet to fill by hand, without the form's defaults (Repair, Normal,
         // No materials, today's date, the default owner).
-        const blank = !(f.reportedBy || f.railType || (f.parts || []).length || String(f.work || '').trim() || f.billing);
+        const blank = !(f.reportedBy || f.railType || (f.parts || []).length || String(f.work || '').trim() || (f.areas || []).length || String(f.materialNotes || '').trim());
         const e = (x) => esc(String(x == null ? '' : x).trim());
         const field = (label, value, wide) => '<div class="ps-f' + (wide ? ' wide' : '') + '"><span class="ps-l">' + label + '</span><span class="ps-v">' + (e(value) || '&nbsp;') + '</span></div>';
         const box = (label, value, tall) => '<div class="ps-f wide"><span class="ps-l">' + label + '</span><span class="ps-box' + (tall ? ' tall' : '') + '">' + (e(value) || '&nbsp;') + '</span></div>';
@@ -2157,6 +2169,7 @@
         dates.origInstall.set(autoInstall ? autoInstall.iso : '', true); dates.svcDate.set('', true); dates.reported.set(todayIso(), true);
         touched.clear();
         clearDraft();
+        try { localStorage.removeItem(pendingKey()); } catch (e) {}
         estPending = '';
         callerAuto = '';
         doneLock = null;
