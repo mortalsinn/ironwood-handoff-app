@@ -1473,19 +1473,21 @@
                 return m;
             },
             // Originally installed on, from the Deal's job projects in Zoho Projects (Jeff, Dec 16 2026):
-            // the Installation task's end date, else the Send Final Invoice task's, else the project's end
-            // date. Service projects are skipped; dates after today are not finished work. The latest job
-            // wins. projects: [{ name, end_date, tasks: [{ name, end_date }] }], dates MM-DD-YYYY.
+            // the install task (Install Railing, Install Full Metal Railing, Install Finished Stair, Installation),
+            // else the Send Final Invoice task, else the project's end date. A task counts on the day it was
+            // completed, else its end date. Service projects are skipped; dates after today are not finished
+            // work. The latest job wins. projects: [{ name, end_date, tasks: [{ name, end_date, completed_time }] }],
+            // dates MM-DD-YYYY.
             // Returns { iso, from } (from: the project name), or null, which leaves the date to pick by hand.
             installedOn: (projects, today) => {
                 const iso = (d) => { const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(String(d || '').trim()); return m ? m[3] + '-' + m[1] + '-' + m[2] : ''; };
                 const done = (d) => d && d <= today ? d : '';
-                const late = (list, re) => list.filter(t => re.test(String(t.name || '').replace(/^(\s*\[[^\]]*\]\s*)+/, ''))).map(t => done(iso(t.end_date))).sort().pop() || '';
+                const late = (list, re) => list.filter(t => re.test(String(t.name || '').replace(/^(\s*\[[^\]]*\]\s*)+/, ''))).map(t => done(iso(t.completed_time)) || done(iso(t.end_date))).sort().pop() || '';
                 let best = null;
                 (projects || []).forEach(p => {
                     if (/^\s*SERVICE\b/i.test(p.name || '')) return;
                     const tasks = p.tasks || [];
-                    const d = late(tasks, /^Installation\b/i) || late(tasks, /^Send Final Invoice\b/i) || done(iso(p.end_date));
+                    const d = late(tasks, /^Install(ation)?\b/i) || late(tasks, /^Send Final Invoice\b/i) || done(iso(p.end_date));
                     if (d && (!best || d > best.iso)) best = { iso: d, from: String(p.name || '').trim() };
                 });
                 return best;
@@ -2568,7 +2570,7 @@
         for (const id of dealProjectIds.slice(0, 10)) {
             const p = ((await get(PJ + id + '/')).projects || [])[0];
             if (!p || /^\s*SERVICE\b/i.test(p.name || '')) continue;
-            projects.push({ name: p.name, end_date: p.end_date, tasks: (await get(PJ + id + '/tasks/?range=200')).tasks || [] });
+            projects.push({ name: p.name, end_date: p.end_date, tasks: (await get(PJ + id + '/tasks/?range=200&status=all')).tasks || [] });
         }
         const got = ServicePlan.installedOn(projects, todayIso());
         if (!got || dates.origInstall.get() || doneLock) return;

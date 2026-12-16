@@ -434,4 +434,14 @@ test('originally installed on: from the job project, else left to pick by hand',
     assert.equal(P.installedOn([svc, future], '2026-12-16'), null);
     assert.equal(P.installedOn([], '2026-12-16'), null);
     assert.equal(P.installedOn([{ name: 'No dates', tasks: [] }], '2026-12-16'), null);
+    // Geoff Wilcox (Dec 16 2026): the install task is "Install Full Metal Railing", completed Dec 10; the
+    // final invoice is planned for today. The install day wins, by when it was completed.
+    const geoff = { name: 'Geoff Wilcox - RAIL - 5840 Bow Crescent NW - Production', end_date: '12-01-2026', tasks: [
+        { name: '[Welding] Schedule Full Metal Install', end_date: '10-26-2026', completed_time: '11-26-2026' },
+        { name: '[Welding] Install Full Metal Railing', end_date: '11-26-2026', completed_time: '12-10-2026' },
+        { name: '[Welding] QA - Full Metal Install', end_date: '12-11-2026', completed_time: '12-10-2026' },
+        { name: '[Admin] Send Final Invoice', end_date: '12-16-2026', completed_time: '12-11-2026' }] };
+    assert.equal(P.installedOn([geoff], '2026-12-16').iso, '2026-12-10');
+    ['Install Railing', 'Install Finished Stair [Western, Straight]', 'Installation'].forEach(n =>
+        assert.equal(P.installedOn([{ name: 'J', end_date: '', tasks: [{ name: '[Rail] ' + n, end_date: '11-02-2026' }, { name: 'Send Final Invoice', end_date: '11-20-2026' }] }], '2026-12-16').iso, '2026-11-02', n));
 });
