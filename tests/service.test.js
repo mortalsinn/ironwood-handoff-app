@@ -53,8 +53,11 @@ test('the service owner from the parts: Tom stairs only, Jeffery full metal, Joe
     // The CRM Product picklist follows the parts.
     assert.deepEqual(plain(P.products({ parts: [{ name: 'Spindles', mat: 'Metal' }, { name: 'Handrail', mat: 'Wood' }, { name: 'Treads, risers or stringers', mat: '' }] })), ['Wood railing', 'Stairs']);
     assert.deepEqual(plain(P.products({ parts: [{ name: 'Handrail', mat: 'Metal' }, { name: 'Glass panels', mat: 'Metal frame' }] })), ['Metal railing', 'Glass railing']);
-    // A part with materials needs one picked.
-    assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', railType: 'Wood railing', parts: [{ name: 'Spindles', mat: '' }] }))), ['Spindles material']);
+    // The front desk (Dec 16 2026): who called, the railing type (Not sure is an answer), the site and what
+    // the caller said. Parts, materials, billing, labour and the date are optional.
+    assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', railType: 'Not sure', parts: [{ name: 'Spindles', mat: '' }] }))), []);
+    assert.deepEqual(plain(P.missing({ work: '', site: '' })), ['Reported by', 'Railing type', 'Site address', 'What needs doing']);
+    assert.deepEqual(plain(P.ownerTerms([{ name: 'Handrail', mat: 'Metal' }], 'Not sure')), plain(P.ownerTerms([{ name: 'Handrail', mat: 'Metal' }], '')));
     // The project and its milestone belong to the service owner; no Schedule or Materials owner remains.
     assert.ok(/const owner = ownerOf\('SERVICE'\);/.test(svc));
     assert.ok(!/ownSchedule|ownMaterials/.test(svc));
@@ -99,9 +102,9 @@ test('service tags, description sections and the request post', () => {
         'Specs & Shop Instructions\nMatch stain'].join('\n\n'));
     // Empty answers are left out, whole sections too.
     const bare = P.description(Object.assign({}, base, { materials: 'No', site: '12 Elm St SW' }));
-    assert.equal(bare, 'Contact & Site\nSite: 12 Elm St SW\n\nService\nType: Repair\nWhat needs doing:\nFix it\n\nBilling\nCharge\n\nMaterials\nNone (labour only)\n\nLabour\nCrew of 2, 3 h estimated');
+    assert.equal(bare, 'Contact & Site\nSite: 12 Elm St SW\n\nService\nType: Repair\nWhat needs doing:\nFix it\n\nBilling\nCharge\n\nMaterials\nTo be confirmed by the service owner\n\nLabour\nCrew of 2, 3 h estimated');
     assert.equal(P.requestMeta(full), 'Reported by Builder, Tue, Dec 15, 2026, Urgent');
-    assert.deepEqual(plain(P.missing({ materials: 'Yes' })), ['Reported by', 'Railing type', 'What needs service', 'Site address', 'What needs doing', 'Billing', 'Materials list', 'Source', 'Crew size', 'Estimated hours', 'Preferred service date']);
+    assert.deepEqual(plain(P.missing({ materials: 'Yes' })), ['Reported by', 'Railing type', 'Site address', 'What needs doing']);
     assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', railType: 'Wood railing', parts: [{ name: 'Handrail', mat: 'Wood' }] }))), []);
 });
 
@@ -305,8 +308,8 @@ test('when each task runs: the work on the service date at its own hours, never 
     }));
 });
 
-test('glass panels ask for the frame, by name', () => {
-    assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', railType: 'Wood railing', parts: [{ name: 'Glass panels', mat: '' }] }))), ['Glass panels frame']);
+test('glass panels: the frame is optional at the front desk', () => {
+    assert.deepEqual(plain(P.missing(Object.assign({}, base, { materials: 'No', reportedBy: 'Customer', site: 'x', date: '2026-12-20', railType: 'Wood railing', parts: [{ name: 'Glass panels', mat: '' }] }))), []);
 });
 
 test('several areas: all listed, Area keeps the first for the picklist', () => {

@@ -23,6 +23,7 @@
         body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; color: var(--c-text); font-size: 13px; }
         button, input, select, textarea { font: inherit; color: inherit; }
         .hidden { display: none !important; }
+        .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
         #appContainer { height: 100vh; display: flex; flex-direction: column; }
 
         /* Header */
@@ -313,11 +314,11 @@
                     <p class="q-title">Railing type <span class="q-req">Required</span>
                         <span class="info" tabindex="0" role="button" aria-label="About Railing type"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Wood railing: wood handrail and posts; spindles wood or metal (Joel). Full metal railing: welded by the metal shop, its own tools (Jeffery). No railing: stairs only (Tom).</span></span>
                     </p>
-                    <div class="choices" data-choices="railType" data-values="Wood railing|Full metal railing|No railing" data-labels="Wood railing|Full metal railing (metal shop)|No railing (stairs only)"></div>
+                    <div class="choices" data-choices="railType" data-values="Wood railing|Full metal railing|No railing|Not sure" data-labels="Wood railing|Full metal railing (metal shop)|No railing (stairs only)|Not sure"></div>
                 </div>
                 <div class="q">
-                    <p class="q-title" id="lbl-parts">What needs service <span class="q-req">Required</span>
-                        <span class="info" tabindex="0" role="button" aria-label="About What needs service"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Pick every part that needs service, then what it is made of. Describe the problem in What needs doing. The service owner is set from the railing type and the parts.</span></span>
+                    <p class="q-title" id="lbl-parts">What needs service
+                        <span class="info" tabindex="0" role="button" aria-label="About What needs service"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Pick the parts the caller names; the material is optional. The service owner is set from the railing type and the parts.</span></span>
                     </p>
                     <div class="parts" id="parts" role="group" aria-labelledby="lbl-parts"></div>
                 </div>
@@ -331,7 +332,7 @@
                 </div>
                 <div class="q">
                     <p class="q-title"><label for="work">What needs doing</label> <span class="q-req">Required</span></p>
-                    <textarea id="work" name="work" rows="3" maxlength="1500" placeholder="Powder coat chipped on top of the metal handrail, 2 ft at the landing. Touch up on site."></textarea>
+                    <textarea id="work" name="work" rows="3" maxlength="1500" placeholder="What the caller described: what is wrong, where, and since when. Example: powder coat chipped on the metal handrail at the top landing."></textarea>
                 </div>
                 <div class="q">
                     <p class="q-title">Likely cause</p>
@@ -343,8 +344,19 @@
                 </div>
 
                 <div class="q">
+                    <p class="q-title"><label for="materialNotes">Materials notes</label>
+                        <span class="info" tabindex="0" role="button" aria-label="About Materials notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Anything the caller said about parts or finish. The service owner confirms the materials after speaking with the customer.</span></span>
+                    </p>
+                    <textarea id="materialNotes" name="materialNotes" rows="2" maxlength="1500" placeholder="Example: needs one oak spindle to match, stained dark walnut."></textarea>
+                </div>
+
+                <!-- Front desk intake (Jeff, Dec 16 2026): billing (always No charge; a charged call is its own job),
+                     materials, labour and shop instructions are left to the service owner. Kept hidden so the
+                     record, tasks and sheet keep their defaults. -->
+                <div class="hidden" id="ownerOnly" aria-hidden="true">
+                <div class="q">
                     <p class="q-title">Billing <span class="q-req">Required</span></p>
-                    <div class="choices" data-choices="billing" data-values="Charge|No charge"></div>
+                    <div class="choices" data-choices="billing" data-values="Charge|No charge" data-default="No charge"></div>
                     <div id="estBox" class="hidden">
                         <p class="q-sub">Estimate</p>
                         <div id="estList" class="choices est-list" role="radiogroup" aria-label="Estimate"></div>
@@ -379,20 +391,22 @@
                     <textarea id="specs" name="specs" rows="2" maxlength="1500"></textarea>
                 </div>
 
+                </div>
+
                 <h2 class="sec-h">Schedule</h2>
                 <div class="q">
-                    <p class="q-title" id="lbl-svcDate">Preferred service date <span class="q-req">Required</span>
-                        <span class="info" tabindex="0" role="button" aria-label="About Preferred service date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Perform Service Work is booked on this day for its estimated hours. Order/Manufacture Materials ends the working day before.</span></span>
+                    <p class="q-title" id="lbl-svcDate">Preferred date
+                        <span class="info" tabindex="0" role="button" aria-label="About Preferred date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">Only when the caller asks for a day. Left blank, the visit is pencilled in 5 working days out (Urgent: the next working day) and the service owner books the real date with the customer.</span></span>
                     </p>
-                    <div class="date-wrap" data-date="svcDate" data-past="0" data-future="1" data-required="1"></div>
+                    <div class="date-wrap" data-date="svcDate" data-past="0" data-future="1"></div>
                 </div>
                 <div class="q">
-                    <p class="q-title">Owners
-                        <span class="info" tabindex="0" role="button" aria-label="About Owners"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">The service owner schedules the visit and arranges the materials and the work. Stairs only: Tom. Full metal railings: Jeffery. Other railings: Joel.</span></span>
+                    <p class="q-title">Service owner
+                        <span class="info" tabindex="0" role="button" aria-label="About Owners"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5M12 8h.01"/></svg><span class="pop" role="tooltip">The service owner contacts the customer, books the visit and arranges the materials and the work. Stairs only: Tom. Full metal railings: Jeffery. Other railings: Joel.</span></span>
                     </p>
                     <div class="owners">
-                        <div><label for="ownService">Service owner</label><select id="ownService" data-role="SERVICE"></select></div>
-                        <div id="ownInvoiceWrap"><label for="ownInvoice">Invoice</label><select id="ownInvoice" data-role="INVOICE"></select></div>
+                        <div><label for="ownService" class="sr-only">Service owner</label><select id="ownService" data-role="SERVICE"></select></div>
+                        <div id="ownInvoiceWrap" class="hidden"><label for="ownInvoice">Invoice</label><select id="ownInvoice" data-role="INVOICE"></select></div>
                     </div>
                 </div>
         </form>
@@ -1198,10 +1212,11 @@
                     const list = ServicePlan.oneLine([f.materialFrom, f.materialList].filter(x => String(x || '').trim()).join(': '), 80);
                     add({ name: 'Order/Manufacture Materials', unit: 'days', amount: 2, role: 'SERVICE', cat: 'ordering', note: list ? ' (' + list + ')' : '' });
                 }
-                const hours = Math.max(0.25, Math.round((parseFloat(f.hours) || 1) * 4) / 4);
-                const crew = Math.max(1, parseInt(f.crew, 10) || 1);
+                // No hours from the front desk: 2 h is pencilled in; the crew is named only when it is known.
+                const hours = Math.max(0.25, Math.round((parseFloat(f.hours) || 2) * 4) / 4);
+                const crew = parseInt(f.crew, 10);
                 add({ name: 'Perform Service Work', unit: 'hrs', amount: hours, role: 'SERVICE', cat: 'fixed', site: true, esa: true,
-                      note: ' (crew of ' + crew + ')' });
+                      note: crew >= 1 ? ' (crew of ' + crew + ')' : '' });
                 // A call to make sure the customer is happy with the work (Jeff, Dec 15 2026), as on a new job.
                 add({ name: 'Follow Up with Customer', unit: 'days', amount: 1, role: 'SERVICE', cat: 'closeout' });
                 if (f.billing === 'Charge') add({ name: 'Send Final Invoice', unit: 'hrs', amount: 2, role: 'INVOICE', cat: 'closeout' });
@@ -1234,7 +1249,8 @@
                 sec('Billing', [t(f.billing), t((f.notes || {}).billing), est ? 'Estimate: ' + ServicePlan.estLine(est) : '', est ? ServicePlan.estUrl(est.id) : '']);
                 sec('Materials', f.materials === 'Yes'
                     ? ['From the ' + (f.materialFrom === 'Supplier' ? 'supplier' : t(f.materialFrom).toLowerCase()), t(f.materialList)]
-                    : ['None (labour only)']);
+                    : String(f.materialNotes || '').trim() ? ['Notes: ' + t(f.materialNotes)]
+                    : ['To be confirmed by the service owner']);
                 if (parseFloat(f.hours) > 0) sec('Labour', ['Crew of ' + Math.max(1, parseInt(f.crew, 10) || 1) + ', ' + parseFloat(f.hours) + ' h estimated']);
                 sec('Specs & Shop Instructions', [t(f.specs)]);
                 return sections.join('\n\n');
@@ -1258,6 +1274,7 @@
                 put('Original_Install_Date', ctx.origInstallIso); put('What_Needs_Doing', f.work); put('Likely_Cause', f.cause);
                 put('Materials_Needed', f.materials === 'Yes' ? 'Yes' : 'No');
                 if (f.materials === 'Yes') { put('Materials', f.materialList); put('Material_From', f.materialFrom); }
+                else put('Materials', f.materialNotes);
                 if (parseInt(f.crew, 10) >= 1) r.Crew_Size = parseInt(f.crew, 10);
                 if (parseFloat(f.hours) > 0) r.Estimated_Hours = parseFloat(f.hours);
                 put('Shop_Instructions', f.specs); put('Preferred_Date', ctx.dateIso);
@@ -1311,6 +1328,7 @@
             // no railing is Tom's; stair parts alone are always Tom's. Without it, the parts decide as before.
             ownerTerms: (parts, railType) => {
                 parts = parts || [];
+                if (railType === 'Not sure') railType = '';
                 const stairs = parts.some(p => p.name === 'Treads, risers or stringers');
                 const onlyStairs = parts.length && parts.every(p => p.name === 'Treads, risers or stringers');
                 let who = 'joel';
@@ -1446,17 +1464,11 @@
                 const m = [];
                 if (!f.reportedBy) m.push('Reported by');
                 if (!f.railType) m.push('Railing type');
-                if (!(f.parts || []).length) m.push('What needs service');
+                // The front desk (Jeff, Dec 16 2026): who called, where, and what they said. The rest is the
+                // service owner's after speaking with the customer.
                 if ((f.parts || []).some(p => p.name === 'Other') && !String(f.partOther || '').trim()) m.push('Other part');
-                (f.parts || []).forEach(p => { if (ServicePlan.partOf(p.name).mats && ServicePlan.partOf(p.name).mats.length && !p.mat) m.push(p.name + (p.name === 'Glass panels' ? ' frame' : ' material')); });
                 if (!String(f.site || '').trim()) m.push('Site address');
                 if (!String(f.work || '').trim()) m.push('What needs doing');
-                if (!f.billing) m.push('Billing');
-                if (f.materials === 'Yes' && !String(f.materialList || '').trim()) m.push('Materials list');
-                if (f.materials === 'Yes' && !f.materialFrom) m.push('Source');
-                if (!ServicePlan.crewOk(f.crew)) m.push('Crew size');
-                if (!ServicePlan.hoursOk(f.hours)) m.push('Estimated hours');
-                if (!f.date) m.push('Preferred service date');
                 return m;
             }
         };
@@ -1721,6 +1733,7 @@
     };
 
     // ---- The form ----
+    const pencilDate = (urgent) => S.fmt.iso(S.advanceDays(S.nextWorkStart(S.wallNow(Date.now())), urgent ? 1 : 5));
     const readForm = () => ({
         reportedBy: val('reportedBy'), reportedLabel: dayLabel(dates.reported.get()), urgency: val('urgency'),
         contactName: $('contactName').value, contactPhone: $('contactPhone').value, site: $('siteAddress').value, access: $('access').value,
@@ -1729,9 +1742,13 @@
         railType: val('railType'), parts: partsPicked(), partOther: $('partOther').value,
         origInstallLabel: dayLabel(dates.origInstall.get()),
         type: val('type') || 'Other', work: $('work').value, cause: val('cause'),
-        billing: val('billing'), estimate: estimates.find(x => x.id === val('estimate')) || null, materials: val('materials') || 'No', materialList: $('materialList').value, materialFrom: val('materialFrom'),
+        billing: val('billing') || 'No charge', estimate: estimates.find(x => x.id === val('estimate')) || null, materials: val('materials') || 'No', materialList: $('materialList').value, materialFrom: val('materialFrom'),
+        materialNotes: $('materialNotes').value,
         crew: $('crew').value, hours: $('hours').value, specs: $('specs').value,
-        date: dates.svcDate.get(), dateLabel: dayLabel(dates.svcDate.get()),
+        // No date from the caller: the visit is pencilled in (5 working days out, Urgent the next one) and the
+        // service owner books the real date.
+        date: dates.svcDate.get() || pencilDate(val('urgency') === 'Urgent'), dateLabel: dayLabel(dates.svcDate.get() || pencilDate(val('urgency') === 'Urgent')),
+        datePencilled: !dates.svcDate.get(),
         other: otherTexts(),
         notes: noteTexts(),
     });
@@ -1876,12 +1893,13 @@
         $('planName').textContent = doneLock ? doneLock.name : (dealName ? nextName() : '');
         $('hdrJob').textContent = dealName;
         $('hdrJob').title = dealName;
-        $('planMeta').textContent = [p.f.materials === 'Yes' ? 'Materials and labour' : 'Labour only', p.f.urgency === 'Urgent' ? 'Urgent' : ''].filter(Boolean).join(' · ');
+        $('planMeta').textContent = [p.f.datePencilled ? 'Visit pencilled in; the service owner books the date' : 'Preferred date from the caller', p.f.urgency === 'Urgent' ? 'Urgent' : ''].filter(Boolean).join(' · ');
         const fitEl = $('planFit');
         fitEl.classList.toggle('hidden', !p.fit);
         if (p.fit) { fitEl.className = 'plan-fit ' + p.fit[0]; fitEl.textContent = p.fit[1]; }
         $('planCount').textContent = String(p.rows.length);
-        const crewOk = ServicePlan.crewOk(p.f.crew), hoursOk = ServicePlan.hoursOk(p.f.hours);
+        // No hours from the front desk: the pencilled-in 2 h is shown as is.
+        const crewOk = ServicePlan.crewOk(p.f.crew), hoursOk = !String(p.f.hours || '').trim() || ServicePlan.hoursOk(p.f.hours);
         $('planTasks').innerHTML = p.rows.map(r => {
             const who = ownerOf(r.role);
             const work = r.name === 'Perform Service Work';
@@ -2097,12 +2115,10 @@
             + '</div></div>'
             + '<div class="ps-block"><div class="ps-sec">SERVICE</div><div class="ps-grid">'
             + opts('Service type', 'type', val('type'), true) + box('What needs doing', f.work, true) + opts('Likely cause', 'cause', f.cause, true) + field('Cause details', (f.notes || {}).cause, true) + field('Installed on', f.origInstallLabel, true) + '</div></div>'
-            + '<div class="ps-block"><div class="ps-sec">BILLING, MATERIALS AND LABOUR</div><div class="ps-grid">'
-            + opts('Billing', 'billing', f.billing) + opts('Materials needed', 'materials', val('materials')) + field('Billing notes', (f.notes || {}).billing, true) + field('Estimate', f.billing === 'Charge' && f.estimate ? ServicePlan.estLine(f.estimate) : '', true)
-            + box('Materials list', f.materials === 'Yes' ? f.materialList : '') + opts('Source', 'materialFrom', f.materials === 'Yes' ? f.materialFrom : '', true)
-            + field('Crew size', f.crew) + field('Estimated hours', f.hours) + box('Specs and shop instructions', f.specs) + '</div></div>'
+            + '<div class="ps-block"><div class="ps-sec">MATERIALS</div><div class="ps-grid">'
+            + box('Materials notes', f.materialNotes) + '</div></div>'
             + '<div class="ps-block"><div class="ps-sec">SCHEDULE</div><div class="ps-grid">'
-            + field('Preferred date', f.dateLabel) + field('Service owner', owner('SERVICE')) + field('Invoice', f.billing === 'Charge' ? owner('INVOICE') : '', true) + '</div></div>';
+            + field('Preferred date', blank || f.datePencilled ? '' : f.dateLabel) + field('Service owner', owner('SERVICE')) + '</div></div>';
     };
     $('resetBtn').addEventListener('click', async () => {
         const ok = await confirmBox('Clear every answer on this form?', 'Reset');

@@ -60,7 +60,7 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   let { browser, page, logs } = await h.open({ file: FILE, width: 1440, height: 900, nowMs: Date.UTC(2026, 11, 15, 16, 0), stub: { dealId: '9001', deal: DEAL } });
   await sleep(500);
   let st = await page.evaluate(() => ({ off: document.getElementById('createBtn').disabled, why: document.getElementById('ftrMsg').textContent, hdr: document.getElementById('hdrJob').textContent }));
-  check(st.off && /Reported by/.test(st.why) && /Billing/.test(st.why), 'Create off until the required answers: "' + st.why + '"');
+  check(st.off && st.why === 'Required: Reported by, Railing type, What needs doing.', 'Create off until the required answers: "' + st.why + '"');
   check(st.hdr === 'Test Customer - RAIL - 12 Test St SW', 'header shows the deal name');
   const pre = await page.evaluate(() => ({ name: document.getElementById('contactName').value, phone: document.getElementById('contactPhone').value,
     site: document.getElementById('siteAddress').value, reported: document.getElementById('reported').value }));
@@ -120,7 +120,7 @@ const names = (p) => (p.ordered_tasks || []).map(t => t.name);
   r = await create(page); p = r.p;
   check(p && JSON.stringify(names(p)) === JSON.stringify(['[Service] Perform Service Work (crew of 1)', '[Service] Follow Up with Customer']), 'labour only, no charge: ' + (p && names(p).join(' | ')));
   check(p && JSON.stringify(p.project_tags.map(t => t.name)) === '["Service","No Charge"]', 'tags: Service, No Charge');
-  check(p && /Materials\nNone \(labour only\)/.test(p.project_description) && /Billing\nNo charge/.test(p.project_description) && /What & Where\nRailing: Wood railing\nParts: Handrail \(wood\)\n\n/.test(p.project_description) && !/Contact: |Location|Access:/.test(p.project_description.replace(/Contact & Site/, '')), 'description: labour only, no charge, empty answers left out');
+  check(p && /Materials\nTo be confirmed by the service owner/.test(p.project_description) && /Billing\nNo charge/.test(p.project_description) && /What & Where\nRailing: Wood railing\nParts: Handrail \(wood\)\n\n/.test(p.project_description) && !/Contact: |Location|Access:/.test(p.project_description.replace(/Contact & Site/, '')), 'description: labour only, no charge, empty answers left out');
   if (p) fs.writeFileSync(path.join(tmp, 'service-labour.json'), JSON.stringify(p));
   await browser.close();
 

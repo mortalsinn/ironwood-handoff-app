@@ -44,12 +44,12 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
 
   // Required list and Create off
   let ft = await footer(page);
-  check(ft.off && /Reported by/.test(ft.msg) && /What needs doing/.test(ft.msg) && /Preferred service date/.test(ft.msg), 'Create off, required list: ' + ft.msg);
+  check(ft.off && ft.msg === 'Required: Reported by, Railing type, What needs doing.', 'Create off, required list (front desk: who called, railing type, site, what they said): ' + ft.msg);
 
   // Each item in the required list is a link to its question
   const links = await page.evaluate(() => Array.from(document.querySelectorAll('#ftrMsg .ftr-jump')).map(b => b.dataset.go));
-  check(links.length >= 6 && links.indexOf('What needs doing') !== -1, 'required list items are links: ' + links.join(', '));
-  for (const [go, want] of [['What needs doing', 'work'], ['Crew size', 'crew'], ['Preferred service date', 'svcDateBtn'], ['Reported by', 'reportedBy']]) {
+  check(links.length === 3 && links.indexOf('What needs doing') !== -1, 'required list items are links: ' + links.join(', '));
+  for (const [go, want] of [['What needs doing', 'work'], ['Reported by', 'reportedBy']]) {
     await page.evaluate((go) => document.querySelector('#ftrMsg .ftr-jump[data-go="' + go + '"]').click(), go);
     await sleep(900);
     const got = await page.evaluate(() => { const a = document.activeElement; const r = a.getBoundingClientRect(); const main = document.querySelector('.svc-main').getBoundingClientRect();
@@ -57,8 +57,12 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
     check(got.id === want && got.inView, 'link "' + go + '" scrolls to and focuses its question (' + got.id + ', in view ' + got.inView + ')');
   }
 
+  // The front desk sees no billing, materials, labour or shop instructions; Materials notes instead.
+  const fd = await page.evaluate(() => ({ owner: !document.getElementById('ownerOnly').getClientRects().length, notes: !!document.getElementById('materialNotes').getClientRects().length,
+    inv: !document.getElementById('ownInvoiceWrap').getClientRects().length, req: document.querySelector('#lbl-svcDate .q-req') === null }));
+  check(fd.owner && fd.notes && fd.inv && fd.req, 'front desk: billing, materials, labour, specs and invoice hidden; Materials notes shown; preferred date optional ' + JSON.stringify(fd));
   // Notes boxes open under Reported by, Likely cause and Billing, with an example for the answer picked
-  for (const [n, v, box, hintRe] of [['reportedBy', 'Builder', 'reportedByNotesBox', /caller/i], ['cause', 'Wear', 'causeNotesBox', /worn/i], ['billing', 'Charge', 'billingNotesBox', /PO number/]]) {
+  for (const [n, v, box, hintRe] of [['reportedBy', 'Builder', 'reportedByNotesBox', /caller/i], ['cause', 'Wear', 'causeNotesBox', /worn/i]]) {
     check(!(await shown(page, box)), n + ' notes hidden before a choice');
     await click(page, n, v); await sleep(100);
     const ph = await page.evaluate((b) => document.querySelector('#' + b + ' input').placeholder, box);
@@ -79,13 +83,6 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   cd = await page.evaluate(() => [document.getElementById('reportedByNotes').value, !document.getElementById('callerNote').classList.contains('hidden')]);
   check(cd[0] === 'Sam, Brookfield site super, 403-555-0100' && !cd[1], 'a typed caller is kept when the answer changes, note hidden');
   await type(page, 'causeNotes', 'Drywaller dented two spindles');
-  await type(page, 'billingNotes', 'PO 4471');
-  // Estimate: a charged service lists the Deal's Books estimates to link one
-  await sleep(300);
-  const est = await page.evaluate(() => ({ shown: !document.getElementById('estBox').classList.contains('hidden'),
-    opts: Array.from(document.querySelectorAll('#estList .choice')).map(l => l.textContent.trim()), href: document.getElementById('estNew').href }));
-  check(est.shown && est.opts.length === 2 && /EST-003518 · Fri, Dec 11 · \$7,261\.44 · Draft/.test(est.opts[1]) && /quotes\/new\?customer_id=2729689000031255201/.test(est.href), 'estimates listed for a charged service: ' + est.opts.join(' | '));
-  await page.evaluate(() => document.querySelector('#estList input[value="2729689000031323018"]').click()); await sleep(100);
 
   // What needs service: materials show once a part is picked; the owner follows the parts
   const pick = (name, mat) => page.evaluate((name, mat) => { const row = document.querySelector('.part[data-part="' + name + '"]');
@@ -103,7 +100,7 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   await pick('Spindles', ''); await sleep(80);
   check(await matsShown('Spindles'), 'Spindles picked: Wood / Metal show');
   ft = await footer(page);
-  check(/Spindles material/.test(ft.msg), 'a part without its material is listed as required: ' + ft.msg);
+  check(!/Spindles material/.test(ft.msg), 'a part without its material is not required at the front desk: ' + ft.msg);
   await pick('Spindles', 'Metal'); await sleep(80);
   check(await owner(page, 'ownService') === 'Joel Brandt', 'metal spindles only: Joel (they go in wood railings too)');
   await pick('Handrail', 'Metal'); await sleep(80);
@@ -128,33 +125,26 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   check(await shown(page, 'areaOtherBox'), 'Area: Other opens its box');
   await type(page, 'areaOther', 'Loft landing');
 
-  // Materials
-  check(!(await shown(page, 'matBox')), 'materials box closed on No (the default)');
-  await click(page, 'materials', 'Yes'); await sleep(80);
-  check(await shown(page, 'matBox'), 'materials box opens on Yes');
-  await type(page, 'materialList', '2 oak spindles'); await click(page, 'materialFrom', 'Wood shop');
-
-  // Labour checks
-  await type(page, 'crew', '1.5'); await type(page, 'hours', '0.1'); await sleep(80);
-  const errs = await page.evaluate(() => [document.getElementById('crewErr').textContent, document.getElementById('hoursErr').textContent]);
-  check(/whole number/.test(errs[0]) && /quarter hours/.test(errs[1]), 'crew and hours checked under each field');
-  await type(page, 'crew', '1'); await type(page, 'hours', '4');
+  // Materials notes (the service owner confirms the materials)
+  await type(page, 'materialNotes', 'Needs two oak spindles to match, dark walnut stain');
   await type(page, 'work', 'Two spindles dented on the upper landing. Replace and stain to match.');
-
-  // Jeff's case: 4 h on Wed Dec 30
-  await pickDate(page, 'svcDate', '2026-12-30');
+  // No date from the caller: Create is on, the visit is pencilled in 5 working days out (Tue Dec 15 -> Tue Dec 22)
+  ft = await footer(page);
+  check(!ft.off && ft.msg === '', 'front desk answers only: Create on' + (ft.msg ? ': ' + ft.msg : ''));
   let rows = await planRows(page);
+  check(/Tue, Dec 22, 8:00 AM to Tue, Dec 22, 10:00 AM/.test((rows.find(r => /Perform Service Work/.test(r.name)) || {}).when || '')
+    && /pencilled in/.test(await page.evaluate(() => document.getElementById('planMeta').textContent)), 'no preferred date: 2 h pencilled in 5 working days out, Tue, Dec 22: ' + rows.map(r => r.name + ' ' + r.when).join(' | '));
+
+  // The caller asked for Wed Dec 30: the work (2 h pencilled in) is on that day; follow-up the day after.
+  await pickDate(page, 'svcDate', '2026-12-30');
+  rows = await planRows(page);
   const work = rows.find(r => /Perform Service Work/.test(r.name));
-  check(work && work.len === '4 h' && /Wed, Dec 30, 8:00 AM to Wed, Dec 30, 12:00 PM/.test(work.when), 'Perform Service Work is 4 h on Dec 30: ' + (work && work.len + ' ' + work.when));
-  const lens = rows.map(r => r.len);
-  check(JSON.stringify(lens) === '["2 days","4 h","1 day","2 h"]', 'every task at its own length (materials 2 days, work 4 h, follow-up 1 day, invoice 2 h): ' + rows.map(r => r.name + ' ' + r.len).join(' | '));
-  const mat = rows[0].when, fu = rows[2].when;
-  check(/Thu, Dec 24, 8:00 AM to Tue, Dec 29, 5:00 PM/.test(mat), 'materials finish the working day before the service: ' + mat);
-  check(/Thu, Dec 31, 8:00 AM to Thu, Dec 31, 5:00 PM/.test(fu), 'follow-up the next whole working day: ' + fu);
-  check(rows.every(r => !/:\d[1-46-9] [AP]M|:[0-5][1-46-9] [AP]M/.test(r.when) && !/:(0[1-9]|1[0-46-9]|2[0-46-9]|3[1-46-9]|4[0-46-9]|5[0-9]) [AP]M/.test(r.when)), 'every time on the quarter hour');
-  check(JSON.stringify(rows.map(r => r.name.replace(/ \(.*/, ''))) === '["Order/Manufacture Materials","Perform Service Work","Follow Up with Customer","Send Final Invoice"]', 'tasks: ' + rows.map(r => r.name).join(' | '));
+  check(work && work.len === '2 h' && /Wed, Dec 30, 8:00 AM to Wed, Dec 30, 10:00 AM/.test(work.when), 'Perform Service Work is 2 h on Dec 30: ' + (work && work.len + ' ' + work.when));
+  check(JSON.stringify(rows.map(r => r.len)) === '["2 h","1 day"]', 'tasks at their lengths (work 2 h, follow-up 1 day): ' + rows.map(r => r.name + ' ' + r.len).join(' | '));
+  check(/Thu, Dec 31, 8:00 AM to Thu, Dec 31, 5:00 PM/.test(rows[1].when), 'follow-up the next whole working day: ' + rows[1].when);
+  check(JSON.stringify(rows.map(r => r.name)) === '["Perform Service Work","Follow Up with Customer"]', 'tasks (no materials, no invoice, no crew): ' + rows.map(r => r.name).join(' | '));
   const fit = await page.evaluate(() => document.getElementById('planFit').textContent);
-  check(/Perform Service Work: Wed, Dec 30, 8:00 AM to 12:00 PM/.test(fit), 'plan states the service time: ' + fit);
+  check(/Perform Service Work: Wed, Dec 30, 8:00 AM to 10:00 AM/.test(fit), 'plan states the service time: ' + fit);
 
   // A weekend date says so
   await pickDate(page, 'svcDate', '2026-12-19');
@@ -180,7 +170,7 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   const pages = execFileSync('pdfinfo', [pdf]).toString().match(/Pages:\s+(\d+)/)[1];
   const txt = execFileSync('pdftotext', [pdf, '-']).toString();
   check(pages === '1', 'Print fits one letter page (' + pages + ')');
-  check(/PO 4471/.test(txt) && /Drywaller dented/.test(txt) && /Newel cap/.test(txt) && /Loft landing/.test(txt), 'Print carries the notes and the parts');
+  check(/oak spindles/.test(txt) && /Drywaller dented/.test(txt) && /Newel cap/.test(txt) && /Loft landing/.test(txt) && !/Billing|Crew size|Estimated hours|Invoice/.test(txt), 'Print carries the notes and the parts, no billing or labour');
   await page.emulateMediaType('screen');
   if (process.env.SHOTS) fs.copyFileSync(pdf, path.join(process.env.SHOTS, 'service-print.pdf'));
 
@@ -236,21 +226,17 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   check(p.project_name === 'SERVICE - Madison Vercammen - STAIR & RAIL - 12 Test St SW', 'project name ' + p.project_name);
   check(p.project_group === 'Service' && p.job_address === '12 Test St SW', 'Service group and site address sent');
   check(p.sheet_file === 'SERVICE - Madison Vercammen - STAIR & RAIL - 12 Test St SW.pdf', 'sheet file name sent for the last upload: ' + p.sheet_file);
-  check(p.accounting_email && p.accounting_email.subject === 'Charged service created: SERVICE - Madison Vercammen - STAIR & RAIL - 12 Test St SW'
-    && /EST-003518, \$7,261\.44 \(Draft\)/.test(p.accounting_email.html) && /PO 4471/.test(p.accounting_email.html) && /Jeffery Chan/.test(p.accounting_email.html), 'charged: accounting heads-up in the payload');
-  if (process.env.SHOTS && p.accounting_email) fs.writeFileSync(path.join(process.env.SHOTS, 'acct-email.html'), '<meta charset="utf-8"><body style="font-family:Arial;max-width:640px;margin:24px">' + p.accounting_email.html.replace('__PROJECT_LINK__', '#') + '</body>');
+  check(!p.accounting_email, 'no charge: no accounting email');
   const pw = (p.ordered_tasks || []).find(t => /Perform Service Work/.test(t.name)) || {};
-  check(pw.start_date === '12-30-2026' && pw.end_date === '12-30-2026' && pw.start_time === '08:00' && pw.end_time === '12:00', 'Zoho task: Perform Service Work Dec 30 8:00 AM to 12:00 PM (' + [pw.start_date, pw.start_time, pw.end_date, pw.end_time].join(' ') + ')');
-  check(Math.abs((pw.days || 0) - 4 / 9) < 0.01, 'Zoho task length 4 h (' + pw.days + ' days)');
-  check(p.project_owner === '1003' && (p.ordered_tasks || []).filter(t => !/Invoice/.test(t.name)).every(t => t.person_responsible === '1003'), 'Joel owns the project and the service tasks');
-  check(((p.ordered_tasks || []).find(t => /Invoice/.test(t.name)) || {}).person_responsible === '1004', 'Jeffery owns the invoice');
+  check(pw.start_date === '12-30-2026' && pw.end_date === '12-30-2026' && pw.start_time === '08:00' && pw.end_time === '10:00', 'Zoho task: Perform Service Work Dec 30 8:00 AM to 10:00 AM (' + [pw.start_date, pw.start_time, pw.end_date, pw.end_time].join(' ') + ')');
+  check(p.project_owner === '1003' && (p.ordered_tasks || []).length === 2 && (p.ordered_tasks || []).every(t => t.person_responsible === '1003'), 'Joel owns the project and both tasks');
   check(/Parts: Spindles \(metal\), Treads, risers or stringers, Other: Newel cap/.test(p.project_description || ''), 'description: the parts');
-  check(/Reported by: Builder \(Sam, Brookfield site super, 403-555-0100\)/.test(p.project_description || '') && /Likely cause: Other trades \(Drywaller dented two spindles\)/.test(p.project_description || '') && /Billing\nCharge\nPO 4471/.test(p.project_description || ''), 'description: caller, cause and billing notes');
-  check(rec.Caller_Details === 'Sam, Brookfield site super, 403-555-0100' && rec.Cause_Details === 'Drywaller dented two spindles' && rec.Billing_Notes === 'PO 4471'
-    && rec.Product_Details === 'Spindles (metal)\nTreads, risers or stringers\nOther: Newel cap' && JSON.stringify(rec.Product) === '["Wood railing","Stairs","Other"]' && rec.Other_Details === 'Area: Loft landing' && rec.Preferred_Date === '2026-12-30' && rec.Estimated_Hours === 4, 'Service Request record: every note and detail field');
+  check(/Reported by: Builder \(Sam, Brookfield site super, 403-555-0100\)/.test(p.project_description || '') && /Likely cause: Other trades \(Drywaller dented two spindles\)/.test(p.project_description || '') && /Materials\nNotes: Needs two oak spindles/.test(p.project_description || ''), 'description: caller, cause and materials notes');
+  check(rec.Caller_Details === 'Sam, Brookfield site super, 403-555-0100' && rec.Cause_Details === 'Drywaller dented two spindles' && rec.Billing === 'No charge' && !rec.Estimated_Hours && !rec.Crew_Size
+    && rec.Materials === 'Needs two oak spindles to match, dark walnut stain' && rec.Materials_Needed === 'No'
+    && rec.Product_Details === 'Spindles (metal)\nTreads, risers or stringers\nOther: Newel cap' && JSON.stringify(rec.Product) === '["Wood railing","Stairs","Other"]' && rec.Other_Details === 'Area: Loft landing' && rec.Preferred_Date === '2026-12-30', 'Service Request record: notes, No charge, materials notes, no labour');
   check(/Project created/.test(res.msg) && res.off && /Created/.test(res.btn), 'Created shown, button locked');
-  check(rec.Estimate_Number === 'EST-003518' && rec.Estimate_Total === 7261.44 && /quotes\/2729689000031323018$/.test(rec.Estimate_Link || '')
-    && /Estimate: EST-003518, \$7,261\.44 \(Draft\)/.test(p.project_description || ''), 'estimate linked on the record and in the description');
+  check(!rec.Estimate_Number, 'no estimate on a no-charge request');
   const att = await page.evaluate(() => window.__ATTACH || []);
   check(att.length === 2 && att[0].Entity === 'Service_Requests' && att[0].RecordID === rec.id && att[1].Entity === 'Deals' && att[1].RecordID === '9001'
     && att.every(a => a.Name === 'SERVICE - Madison Vercammen - STAIR & RAIL - 12 Test St SW.pdf' && a.type === 'application/pdf' && a.size > 20000 && a.size < 3000000), 'service sheet PDF attached to the Service Request and the Deal: ' + JSON.stringify(att));
@@ -264,7 +250,7 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   // Created lock holds until an answer changes, then SERVICE 2
   await pickDate(page, 'svcDate', '2026-12-30'); await sleep(100);
   check((await footer(page)).off, 'same date picked again: still locked');
-  await type(page, 'specs', 'Bring touch-up kit'); await sleep(120);
+  await type(page, 'access', 'Side door, code 4471'); await sleep(120);
   const nm = await page.evaluate(() => document.getElementById('planName').textContent);
   check(!(await footer(page)).off && /^SERVICE 2 - /.test(nm), 'an answer changed: Create again, next name ' + nm);
 
@@ -278,9 +264,9 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   const after = await page.evaluate(() => ({ work: document.getElementById('work').value, picked: document.querySelectorAll('#svcForm input:checked').length,
     vals: Array.from(document.querySelectorAll('#svcForm input:checked')).map(i => i.name + '=' + i.value), site: document.getElementById('siteAddress').value,
     contact: document.getElementById('contactName').value, date: document.getElementById('svcDate').value, reported: document.getElementById('reported').value,
-    boxes: Array.from(document.querySelectorAll('.other-box')).filter(b => !b.classList.contains('hidden')).length, mat: !document.getElementById('matBox').classList.contains('hidden') }));
-  check(after.work === '' && after.date === '' && after.boxes === 0 && !after.mat, 'Reset clears answers, dates and boxes');
-  check(JSON.stringify(after.vals.sort()) === JSON.stringify(['materials=No', 'type=Repair', 'urgency=Normal']), 'Reset puts the defaults back: ' + after.vals.join(', '));
+    boxes: Array.from(document.querySelectorAll('.other-box')).filter(b => !b.classList.contains('hidden') && b.getClientRects().length).length, mat: !document.getElementById('matBox').classList.contains('hidden') }));
+  check(after.work === '' && after.date === '' && after.boxes === 0 && !after.mat, 'Reset clears answers, dates and boxes ' + JSON.stringify(after));
+  check(JSON.stringify(after.vals.sort()) === JSON.stringify(['billing=No charge', 'materials=No', 'type=Repair', 'urgency=Normal']), 'Reset puts the defaults back: ' + after.vals.join(', '));
   check(after.site === '12 Test St SW' && after.contact === 'Madison Vercammen' && after.reported === '2026-12-15', 'Reset refills from the Deal');
   ft = await footer(page);
   check(ft.off && /Reported by/.test(ft.msg), 'after Reset, Create off again: ' + ft.msg);
