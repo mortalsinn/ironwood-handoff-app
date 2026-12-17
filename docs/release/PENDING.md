@@ -7,6 +7,7 @@ each time it goes live. Plain wording, for review with management.
 
 | # | Date | Area | Type | Change | Commit |
 |---|------|------|------|--------|--------|
+| 122 | 2026-12-17 | Service form: default tasks for a front desk call (widget) | Improvement | Jeff: 2 h was not enough before Joel calls the customer and sorts out materials. Every service project now gets Order/Manufacture Materials (3 working days, ending the day before the visit, with the Materials notes in its name), Perform Service Work (1 full day) and Follow Up with Customer (1 day). Materials never push the visit off its date: when there is no time before it, the materials task takes an hour and the plan says so. | (this commit) |
 | 115 | 2026-12-15 | Service form: fits the screen; keyboard shortcut (widget + CRM command) | Improvement | Jeff: the pop-up sizes itself to the screen it opens on (as tall as the screen allows, up to 1040 px; 860 px wide, less on a small screen). A CRM Client Script Command "Create Service Project" opens the form for the Deal on screen, from the Command Palette (C C) or a personal keyboard shortcut (Setup > Personal Settings > Accessibility); the form reads the Deal id the command passes. | (this commit) |
 
 ## Workflow (no change to the live product)

@@ -132,19 +132,21 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   ft = await footer(page);
   check(!ft.off && ft.msg === '', 'front desk answers only: Create on' + (ft.msg ? ': ' + ft.msg : ''));
   let rows = await planRows(page);
-  check(/Tue, Dec 22, 8:00 AM to Tue, Dec 22, 10:00 AM/.test((rows.find(r => /Perform Service Work/.test(r.name)) || {}).when || '')
-    && /pencilled in/.test(await page.evaluate(() => document.getElementById('planMeta').textContent)), 'no preferred date: 2 h pencilled in 5 working days out, Tue, Dec 22: ' + rows.map(r => r.name + ' ' + r.when).join(' | '));
+  check(/Tue, Dec 22, 8:00 AM to Tue, Dec 22, 5:00 PM/.test((rows.find(r => /Perform Service Work/.test(r.name)) || {}).when || '')
+    && /Thu, Dec 17, 8:00 AM to Mon, Dec 21, 5:00 PM/.test((rows.find(r => /Order\/Manufacture Materials/.test(r.name)) || {}).when || '')
+    && /pencilled in/.test(await page.evaluate(() => document.getElementById('planMeta').textContent)), 'no preferred date: materials 3 days, then a day of work pencilled in 5 working days out, Tue, Dec 22: ' + rows.map(r => r.name + ' ' + r.when).join(' | '));
 
   // The caller asked for Wed Dec 30: the work (2 h pencilled in) is on that day; follow-up the day after.
   await pickDate(page, 'svcDate', '2026-12-30');
   rows = await planRows(page);
   const work = rows.find(r => /Perform Service Work/.test(r.name));
-  check(work && work.len === '2 h' && /Wed, Dec 30, 8:00 AM to Wed, Dec 30, 10:00 AM/.test(work.when), 'Perform Service Work is 2 h on Dec 30: ' + (work && work.len + ' ' + work.when));
-  check(JSON.stringify(rows.map(r => r.len)) === '["2 h","1 day"]', 'tasks at their lengths (work 2 h, follow-up 1 day): ' + rows.map(r => r.name + ' ' + r.len).join(' | '));
-  check(/Thu, Dec 31, 8:00 AM to Thu, Dec 31, 5:00 PM/.test(rows[1].when), 'follow-up the next whole working day: ' + rows[1].when);
-  check(JSON.stringify(rows.map(r => r.name)) === '["Perform Service Work","Follow Up with Customer"]', 'tasks (no materials, no invoice, no crew): ' + rows.map(r => r.name).join(' | '));
+  check(work && work.len === '1 day' && /Wed, Dec 30, 8:00 AM to Wed, Dec 30, 5:00 PM/.test(work.when), 'Perform Service Work is a full day on Dec 30: ' + (work && work.len + ' ' + work.when));
+  check(JSON.stringify(rows.map(r => r.len)) === '["3 days","1 day","1 day"]', 'tasks at their lengths (materials 3 days, work 1 day, follow-up 1 day): ' + rows.map(r => r.name + ' ' + r.len).join(' | '));
+  check(/Wed, Dec 23, 8:00 AM to Tue, Dec 29, 5:00 PM/.test(rows[0].when), 'materials end the working day before the visit: ' + rows[0].when);
+  check(/Thu, Dec 31, 8:00 AM to Thu, Dec 31, 5:00 PM/.test(rows[2].when), 'follow-up the next whole working day: ' + rows[2].when);
+  check(JSON.stringify(rows.map(r => r.name.replace(/ \(.*/, ''))) === '["Order/Manufacture Materials","Perform Service Work","Follow Up with Customer"]', 'tasks (materials with the notes, no invoice, no crew): ' + rows.map(r => r.name).join(' | '));
   const fit = await page.evaluate(() => document.getElementById('planFit').textContent);
-  check(/Perform Service Work: Wed, Dec 30, 8:00 AM to 10:00 AM/.test(fit), 'plan states the service time: ' + fit);
+  check(/Perform Service Work: Wed, Dec 30, 8:00 AM to 5:00 PM/.test(fit), 'plan states the service time: ' + fit);
 
   // A weekend date says so
   await pickDate(page, 'svcDate', '2026-12-19');
@@ -228,8 +230,8 @@ const footer = (page) => page.evaluate(() => ({ msg: document.getElementById('ft
   check(p.sheet_file === 'SERVICE - Madison Vercammen - STAIR & RAIL - 12 Test St SW.pdf', 'sheet file name sent for the last upload: ' + p.sheet_file);
   check(!p.accounting_email, 'no charge: no accounting email');
   const pw = (p.ordered_tasks || []).find(t => /Perform Service Work/.test(t.name)) || {};
-  check(pw.start_date === '12-30-2026' && pw.end_date === '12-30-2026' && pw.start_time === '08:00' && pw.end_time === '10:00', 'Zoho task: Perform Service Work Dec 30 8:00 AM to 10:00 AM (' + [pw.start_date, pw.start_time, pw.end_date, pw.end_time].join(' ') + ')');
-  check(p.project_owner === '1003' && (p.ordered_tasks || []).length === 2 && (p.ordered_tasks || []).every(t => t.person_responsible === '1003'), 'Joel owns the project and both tasks');
+  check(pw.start_date === '12-30-2026' && pw.end_date === '12-30-2026' && pw.start_time === '08:00' && pw.end_time === '17:00', 'Zoho task: Perform Service Work Dec 30 8:00 AM to 5:00 PM (' + [pw.start_date, pw.start_time, pw.end_date, pw.end_time].join(' ') + ')');
+  check(p.project_owner === '1003' && (p.ordered_tasks || []).length === 3 && (p.ordered_tasks || []).every(t => t.person_responsible === '1003'), 'Joel owns the project and all three tasks');
   check(/Parts: Spindles \(metal\), Treads, risers or stringers, Other: Newel cap/.test(p.project_description || ''), 'description: the parts');
   check(/Reported by: Builder \(Sam, Brookfield site super, 403-555-0100\)/.test(p.project_description || '') && /Likely cause: Other trades \(Drywaller dented two spindles\)/.test(p.project_description || '') && /Materials\nNotes: Needs two oak spindles/.test(p.project_description || ''), 'description: caller, cause and materials notes');
   check(rec.Caller_Details === 'Sam, Brookfield site super, 403-555-0100' && rec.Cause_Details === 'Drywaller dented two spindles' && rec.Billing === 'No charge' && !rec.Estimated_Hours && !rec.Crew_Size

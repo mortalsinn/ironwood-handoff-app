@@ -23,14 +23,17 @@ test('the Service widget schedules with the Handoff scheduler, unchanged', () =>
 });
 
 test('service tasks: one owner; the work, and the final invoice on a charged service', () => {
-    assert.deepEqual(names(Object.assign({}, base, { materials: 'No' })), ['[Service] Perform Service Work (crew of 2)', '[Service] Follow Up with Customer', '[Service] Send Final Invoice']);
-    assert.deepEqual(names(Object.assign({}, base, { materials: 'No', billing: 'No charge', crew: '1' })), ['[Service] Perform Service Work (crew of 1)', '[Service] Follow Up with Customer']);
+    // Front desk (Dec 16 2026): Order/Manufacture Materials is always first, 3 days, with the materials notes.
+    assert.deepEqual(names(Object.assign({}, base, { materials: 'No' })), ['[Service] Order/Manufacture Materials', '[Service] Perform Service Work (crew of 2)', '[Service] Follow Up with Customer', '[Service] Send Final Invoice']);
+    assert.deepEqual(names(Object.assign({}, base, { materials: 'No', billing: 'No charge', crew: '1', materialNotes: 'One oak spindle' })), ['[Service] Order/Manufacture Materials (One oak spindle)', '[Service] Perform Service Work (crew of 1)', '[Service] Follow Up with Customer']);
+    const fd = P.tasks(Object.assign({}, base, { materials: 'No', billing: 'No charge', hours: '', crew: '' }));
+    assert.equal(JSON.stringify(plain(fd.map(t => [t.name, t.unit, t.amount]))), '[["Order/Manufacture Materials","days",3],["Perform Service Work","days",1],["Follow Up with Customer","days",1]]');
     // Materials needed: one Order/Manufacture Materials task first (spec 1.3), for the same owner.
     assert.deepEqual(names(Object.assign({}, base, { materials: 'Yes', materialList: 'Oak treads x3', materialFrom: 'Wood shop', billing: 'No charge' })),
         ['[Service] Order/Manufacture Materials (Wood shop: Oak treads x3)', '[Service] Perform Service Work (crew of 2)', '[Service] Follow Up with Customer']);
     assert.deepEqual(plain(P.tasks(Object.assign({}, base, { materials: 'Yes', materialList: 'x', materialFrom: 'Supplier', billing: 'Charge' })).map(t => t.role)), ['SERVICE', 'SERVICE', 'SERVICE', 'INVOICE']);
     assert.ok(P.taskName(P.tasks(Object.assign({}, base, { materials: 'Yes', materialList: 'y'.repeat(300), materialFrom: 'Supplier' }))[0]).length < 130);
-    assert.deepEqual(plain(P.tasks(Object.assign({}, base, { billing: 'Charge' })).map(t => t.role)), ['SERVICE', 'SERVICE', 'INVOICE']);
+    assert.deepEqual(plain(P.tasks(Object.assign({}, base, { billing: 'Charge' })).map(t => t.role)), ['SERVICE', 'SERVICE', 'SERVICE', 'INVOICE']);
     // Perform Service Work takes the estimated hours, to the quarter hour.
     const perform = P.tasks(Object.assign({}, base, { hours: '2.6' })).find(t => t.name === 'Perform Service Work');
     assert.equal(perform.unit, 'hrs'); assert.equal(perform.amount, 2.5); assert.equal(perform.site, true); assert.equal(perform.esa, true);
@@ -275,10 +278,11 @@ test('when each task runs: the work on the service date at its own hours, never 
     r = run({ date: '2026-12-19', now: Date.UTC(2026, 11, 18, 20, 0) });
     assert.equal(dt(r.at('Perform Service Work').start), 'Mon, Dec 21, 8:00 AM');
     assert.ok(/Perform Service Work is on Mon, Dec 21/.test(r.w.fit[1]), r.w.fit[1]);
-    // Saturday seen Friday 9 AM with 2 days of materials: the weekend note says where the work really goes.
+    // Saturday seen Friday 9 AM (Dec 16 2026 rule): materials never push the visit; the work keeps the Friday
+    // and the note says materials have no time.
     r = run({ date: '2026-12-19', now: Date.UTC(2026, 11, 18, 15, 0), materials: 'Yes', materialFrom: 'Wood shop', materialList: 'oak' });
-    assert.ok(/^Sat, Dec 19 is a weekend\. Perform Service Work moves to /.test(r.w.fit[1]) && /Order\/Manufacture Materials needs 2 working days first\.$/.test(r.w.fit[1]), r.w.fit[1]);
-    assert.ok(r.w.fit[1].indexOf(dt(r.at('Perform Service Work').start)) !== -1, r.w.fit[1]);
+    assert.equal(dt(r.at('Perform Service Work').start), 'Fri, Dec 18, 9:00 AM');
+    assert.ok(/^Sat, Dec 19 is a weekend\. Perform Service Work is on Fri, Dec 18\. Order\/Manufacture Materials has no time before the service date \(3 days planned\)\.$/.test(r.w.fit[1]), r.w.fit[1]);
     // Seen Friday at 9 AM: it still fits on the Friday.
     r = run({ date: '2026-12-19', now: Date.UTC(2026, 11, 18, 15, 0) });
     assert.equal(dt(r.at('Perform Service Work').start), 'Fri, Dec 18, 9:00 AM');
@@ -289,14 +293,14 @@ test('when each task runs: the work on the service date at its own hours, never 
     // Materials: from now to the close of the day before the service; the work keeps its hours.
     r = run({ date: '2026-12-30', materials: 'Yes', materialList: 'Oak tread', materialFrom: 'Wood shop', billing: 'Charge' });
     const m = r.at('Order/Manufacture Materials'), wk = r.at('Perform Service Work');
-    assert.equal(dt(m.start), 'Thu, Dec 24, 8:00 AM'); assert.equal(dt(m.end), 'Tue, Dec 29, 5:00 PM'); assert.equal(m.keptDays, 2);
+    assert.equal(dt(m.start), 'Wed, Dec 23, 8:00 AM'); assert.equal(dt(m.end), 'Tue, Dec 29, 5:00 PM'); assert.equal(m.keptDays, 3);
     assert.equal(dt(wk.start), 'Wed, Dec 30, 8:00 AM'); assert.equal(wk.minutes, 240);
     assert.deepEqual(plain(r.rows.map(x => x.name)), ['Order/Manufacture Materials', 'Perform Service Work', 'Follow Up with Customer', 'Send Final Invoice']);
     assert.ok(r.at('Send Final Invoice').start >= r.at('Follow Up with Customer').end);
     assert.equal(r.at('Send Final Invoice').minutes, 120);
     // Materials with too little time: a warning, the work still on its date.
     r = run({ date: '2026-12-16', materials: 'Yes', materialList: 'x', materialFrom: 'Supplier' });
-    assert.equal(r.w.fit[0], 'warn'); assert.ok(/Order\/Manufacture Materials has 5 h before the service date \(2 days planned\)/.test(r.w.fit[1]), r.w.fit[1]);
+    assert.equal(r.w.fit[0], 'warn'); assert.ok(/Order\/Manufacture Materials has 5 h before the service date \(3 days planned\)/.test(r.w.fit[1]), r.w.fit[1]);
     assert.equal(dt(r.at('Perform Service Work').start), 'Wed, Dec 16, 8:00 AM');
     // Every task in every case starts and ends inside working hours, and the work is never stretched.
     ['2026-12-16', '2026-12-18', '2026-12-21', '2027-01-04', '2027-02-15'].forEach(d => ['1', '0.25', '9', '20'].forEach(h => {
@@ -304,7 +308,7 @@ test('when each task runs: the work on the service date at its own hours, never 
         assert.equal(x.at('Perform Service Work').minutes, Math.round(parseFloat(h) * 60), d + ' ' + h);
         x.w.times.forEach((t, i) => { assert.ok(t.end >= t.start, d + ' ' + h + ' row ' + i); if (i) assert.ok(t.start >= x.w.times[i - 1].end, 'order');
             assert.equal(t.start % 15, 0, 'quarter hour start ' + d + ' ' + h + ' row ' + i); });
-        const mm = x.at('Order/Manufacture Materials'); assert.ok(mm.keptDays === 2 || /warn/.test(x.w.fit[0]), 'materials 2 days or a warning ' + d);
+        const mm = x.at('Order/Manufacture Materials'); assert.ok(mm.keptDays === 3 || /warn/.test(x.w.fit[0]), 'materials 3 days or a warning ' + d);
     }));
 });
 
